@@ -1,0 +1,69 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+      - name: Initialize Android platform files & configure Gradle
+        run: |
+          flutter create . --platforms=android --org com.hungmusic --project-name hung_music_manager
+          cp android_manifest_template/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          python3 - << 'PY'
+          import os, re
+
+          gradle_groovy = "android/app/build.gradle"
+          gradle_kts = "android/app/build.gradle.kts"
+
+          if os.path.exists(gradle_groovy):
+              with open(gradle_groovy, "r", encoding="utf-8") as f:
+                  s = f.read()
+              # Enable core library desugaring & multiDex
+              if "coreLibraryDesugaringEnabled" not in s:
+                  s = s.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true"
+                  )
+              s = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion|minSdkVersion\s+flutter\.minSdkVersion", "minSdk = 21", s)
+              if "desugar_jdk_libs" not in s:
+                  s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
+              with open(gradle_groovy, "w", encoding="utf-8") as f:
+                  f.write(s)
+              print("Configured Groovy build.gradle")
+          elif os.path.exists(gradle_kts):
+              with open(gradle_kts, "r", encoding="utf-8") as f:
+                  s = f.read()
+              if "isCoreLibraryDesugaringEnabled" not in s:
+                  s = s.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true"
+                  )
+              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 21")
+              if "desugar_jdk_libs" not in s:
+                  s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
+              with open(gradle_kts, "w", encoding="utf-8") as f:
+                  f.write(s)
+              print("Configured Kotlin DSL build.gradle.kts")
+          PY
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build Release APK
+        run: flutter build apk --release
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hung-music-manager-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

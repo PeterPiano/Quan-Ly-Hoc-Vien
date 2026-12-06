@@ -92,8 +92,8 @@ class ReportBackupService {
           IntCellValue(s.headcount),
           TextCellValue(c.courseName),
           TextCellValue('${df.format(c.startDate)} - ${df.format(c.endDate)}'),
-          DoubleCellValue(c.tuitionFee),
-          TextCellValue(c.isPaid ? 'Đã nộp' : 'Chưa nộp'),
+          DoubleCellValue(c.finalFee),
+          TextCellValue(c.isExempt ? 'Miễn học phí' : (c.isPaid ? 'Đã nộp' : 'Chưa nộp')),
           IntCellValue(s.owedMakeupCount),
           TextCellValue(s.progressNote),
         ]);

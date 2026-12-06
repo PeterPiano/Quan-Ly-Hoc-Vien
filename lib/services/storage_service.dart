@@ -12,6 +12,7 @@ class AppSettings {
   final String bankOwner;
   final String googleSyncUrl;
   final String googleSyncKey;
+  final String paymentPin;
 
   const AppSettings({
     this.centerName = 'Hùng Music Academy',
@@ -22,6 +23,7 @@ class AppSettings {
     this.bankOwner = 'HUNG MUSIC ACADEMY',
     this.googleSyncUrl = '',
     this.googleSyncKey = 'hungmusic2026',
+    this.paymentPin = '1234',
   });
 
   bool get hasBankConfig => bankAccount.trim().isNotEmpty;
@@ -36,6 +38,7 @@ class AppSettings {
     String? bankOwner,
     String? googleSyncUrl,
     String? googleSyncKey,
+    String? paymentPin,
   }) {
     return AppSettings(
       centerName: centerName ?? this.centerName,
@@ -46,6 +49,7 @@ class AppSettings {
       bankOwner: bankOwner ?? this.bankOwner,
       googleSyncUrl: googleSyncUrl ?? this.googleSyncUrl,
       googleSyncKey: googleSyncKey ?? this.googleSyncKey,
+      paymentPin: paymentPin ?? this.paymentPin,
     );
   }
 
@@ -58,6 +62,7 @@ class AppSettings {
         'bankOwner': bankOwner,
         'googleSyncUrl': googleSyncUrl,
         'googleSyncKey': googleSyncKey,
+        'paymentPin': paymentPin,
       };
 
   factory AppSettings.fromMap(Map<String, dynamic> map) => AppSettings(
@@ -70,6 +75,7 @@ class AppSettings {
         bankOwner: (map['bankOwner'] as String?) ?? 'HUNG MUSIC ACADEMY',
         googleSyncUrl: (map['googleSyncUrl'] as String?) ?? '',
         googleSyncKey: (map['googleSyncKey'] as String?) ?? 'hungmusic2026',
+        paymentPin: (map['paymentPin'] as String?) ?? '1234',
       );
 }
 

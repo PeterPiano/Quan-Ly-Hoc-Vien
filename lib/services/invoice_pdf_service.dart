@@ -22,7 +22,7 @@ class InvoicePdfService {
         ? VietQrService.buildEmvPayload(
             bankCode: settings.bankCode,
             accountNo: settings.bankAccount,
-            amount: course.tuitionFee.toInt(),
+            amount: course.finalFee.toInt(),
             description: 'HP ${student.fullName} ${course.courseName}',
           )
         : '';
@@ -134,7 +134,7 @@ class InvoicePdfService {
                       style: pw.TextStyle(font: fontBold, fontSize: baseSize),
                     ),
                     pw.Text(
-                      currency.format(course.tuitionFee),
+                      course.isExempt ? 'MIỄN HỌC PHÍ (0 ₫)' : (course.discountPercent > 0 ? '${currency.format(course.finalFee)} (Đã giảm ${course.discountPercent}%)' : currency.format(course.finalFee)),
                       style: pw.TextStyle(
                         font: fontBold,
                         fontSize: baseSize + 2,
@@ -233,6 +233,11 @@ class InvoicePdfService {
                       '- Chính sách học bù: Đối với các buổi nghỉ, học viên chủ động sắp xếp lịch học bù phù hợp trong thời gian hiệu lực của khóa học.',
                       style: pw.TextStyle(font: fontRegular, fontSize: baseSize - 2),
                     ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      '- Chính sách đóng học phí: Phụ huynh vui lòng hoàn tất học phí vào ngày bắt đầu khóa học hoặc trong tuần đầu tiên của khóa học. Ví dụ: Khóa học từ ngày 10/01 đến 10/04, học phí cần được hoàn tất trong tuần đầu tiên, kể từ ngày 10/01.',
+                      style: pw.TextStyle(font: fontRegular, fontSize: baseSize - 2),
+                    ),
                   ],
                 ),
               ),
@@ -277,11 +282,7 @@ class InvoicePdfService {
                         vnFullDate,
                         style: pw.TextStyle(font: fontItalic, fontSize: baseSize - 1),
                       ),
-                      pw.SizedBox(height: 2),
-                      pw.Text(
-                        'Đại diện $centerName',
-                        style: pw.TextStyle(font: fontBold, fontSize: baseSize),
-                      ),
+
                       pw.SizedBox(height: isA6 ? 18 : 26),
                       pw.Text(
                         centerName,

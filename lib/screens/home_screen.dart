@@ -264,6 +264,65 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _togglePaid(Student student, CourseEnrollment course) async {
+    final pinCtrl = TextEditingController();
+    String? errorText;
+    final nextLabel = course.isPaid ? 'CHƯA NỘP HP' : 'ĐÃ NỘP HP';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.lock_outline, color: Colors.indigo),
+              SizedBox(width: 8),
+              Expanded(child: Text('Xác nhận mật khẩu')),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Đổi trạng thái khóa "${course.courseName}" (${student.fullName}) thành $nextLabel?',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pinCtrl,
+                obscureText: true,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Nhập mật khẩu xác nhận',
+                  hintText: 'Mặc định: 1234',
+                  errorText: errorText,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (pinCtrl.text.trim() == _settings.paymentPin) {
+                  Navigator.pop(ctx, true);
+                } else {
+                  setDlgState(() => errorText = 'Mật khẩu không đúng!');
+                }
+              },
+              child: const Text('Xác nhận'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+
     setState(() {
       final sIdx = _students.indexWhere((s) => s.id == student.id);
       if (sIdx == -1) return;
@@ -275,6 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _persistAll();
+    _snack('Đã chuyển sang $nextLabel (${student.fullName})');
   }
 
   Future<void> _handlePreserve(Student student, CourseEnrollment course) async {
@@ -362,6 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final subCtrl = TextEditingController(text: _settings.centerSubtitle);
     final accCtrl = TextEditingController(text: _settings.bankAccount);
     final ownerCtrl = TextEditingController(text: _settings.bankOwner);
+    final pinCtrl = TextEditingController(text: _settings.paymentPin);
     String selectedBank = _settings.bankCode;
 
     final saved = await showDialog<AppSettings>(
@@ -422,6 +483,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: pinCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Mật khẩu xác nhận nộp học phí (mặc định 1234)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
               ],
             ),
           ),
@@ -441,6 +511,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     bankCode: selectedBank,
                     bankAccount: accCtrl.text.trim(),
                     bankOwner: ownerCtrl.text.trim(),
+                    paymentPin: pinCtrl.text.trim().isEmpty ? '1234' : pinCtrl.text.trim(),
                   ),
                 );
               },
@@ -470,16 +541,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final all = _allEnrollments;
     final reminderList = all
-        .where((e) => e.$2.isOverdue() || e.$2.isDueSoon() || !e.$2.isPaid)
-        .toList();
+        .where((e) =>
+            !e.$2.isPaid &&
+            !e.$2.isExempt &&
+            e.$2.status != CourseStatus.completed &&
+            e.$2.status != CourseStatus.preserved)
+        .toList()
+      ..sort((a, b) => a.$2.remainingDays().compareTo(b.$2.remainingDays()));
     final totalPeople = _students.fold<int>(0, (sum, s) => sum + s.headcount);
     final totalGroups = _students.where((s) => s.isGroup).length;
     final paidRevenue = all
-        .where((e) => e.$2.isPaid)
-        .fold<double>(0, (sum, e) => sum + e.$2.tuitionFee);
+        .where((e) => e.$2.isPaid && !e.$2.isExempt)
+        .fold<double>(0, (sum, e) => sum + e.$2.finalFee);
     final unpaidRevenue = all
-        .where((e) => !e.$2.isPaid)
-        .fold<double>(0, (sum, e) => sum + e.$2.tuitionFee);
+        .where((e) => !e.$2.isPaid && !e.$2.isExempt)
+        .fold<double>(0, (sum, e) => sum + e.$2.finalFee);
 
     return Scaffold(
       appBar: AppBar(
@@ -688,6 +764,20 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 8),
         ...reminderList.take(8).map((e) => _buildCourseCard(e.$1, e.$2)),
       ],
+    );
+  }
+
+  Widget _buildStars(int rating) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(
+        5,
+        (i) => Icon(
+          i < rating ? Icons.star : Icons.star_border,
+          size: 15,
+          color: i < rating ? Colors.amber.shade600 : Colors.grey.shade400,
+        ),
+      ),
     );
   }
 
@@ -939,12 +1029,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              '${s.fullName}${s.isGroup ? ' [${s.groupName}]' : ''}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15.5,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${s.fullName}${s.isGroup ? ' [${s.groupName}]' : ''}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                _buildStars(s.starRating),
+                              ],
                             ),
                           ),
                           IconButton(
@@ -1005,27 +1102,100 @@ class _HomeScreenState extends State<HomeScreen> {
     bool nested = false,
   }) {
     final period = '${_df.format(c.startDate)} - ${_df.format(c.endDate)}';
+    final days = c.remainingDays();
+    final overdue = c.isOverdue();
+    final dueSoon = c.isDueSoon();
+
+    Color borderColor = Colors.grey.shade300;
+    double borderWidth = 1.0;
+    Color bgColor = c.status == CourseStatus.completed
+        ? Colors.grey.shade100
+        : Colors.white;
+    Color badgeColor = Colors.green.shade700;
+    String badgeText = 'Còn $days ngày';
+
+    if (c.status == CourseStatus.completed) {
+      badgeColor = Colors.grey.shade600;
+      badgeText = 'Đã hoàn thành';
+    } else if (c.status == CourseStatus.preserved) {
+      badgeColor = Colors.indigo;
+      badgeText = 'Bảo lưu • Còn ${c.preservedDays} ngày';
+    } else if (c.status == CourseStatus.upcoming) {
+      badgeColor = Colors.purple;
+      badgeText = 'Khóa tiếp theo';
+    } else if (overdue) {
+      borderColor = Colors.red.shade600;
+      borderWidth = 2.0;
+      bgColor = Colors.red.shade50.withOpacity(0.45);
+      badgeColor = Colors.red.shade700;
+      badgeText = c.isPaid ? 'Quá hạn ${days.abs()} ngày' : 'Quá hạn đóng ${days.abs()} ngày';
+    } else if (dueSoon) {
+      borderColor = Colors.orange.shade400;
+      borderWidth = 1.5;
+      badgeColor = Colors.orange.shade800;
+      badgeText = days == 0 ? (c.isPaid ? 'Hết hạn hôm nay' : 'Đóng HP hôm nay') : 'Còn $days ngày';
+    }
+
     final card = Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: c.status == CourseStatus.completed
-            ? Colors.grey.shade100
-            : Colors.white,
+        color: bgColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: borderColor, width: borderWidth),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!nested)
-            Text(
-              s.fullName,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          Text(
-            '${c.courseName} • ${_currency.format(c.tuitionFee)}',
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!nested)
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              s.fullName,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _buildStars(s.starRating),
+                        ],
+                      ),
+                    Text(
+                      c.isExempt
+                          ? '${c.courseName} • Miễn học phí'
+                          : (c.discountPercent > 0
+                              ? '${c.courseName} • ${_currency.format(c.finalFee)} (-${c.discountPercent}%)'
+                              : '${c.courseName} • ${_currency.format(c.finalFee)}'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeColor.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: badgeColor.withOpacity(0.5)),
+                ),
+                child: Text(
+                  badgeText,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -1043,8 +1213,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   size: 16,
                   color: c.isPaid ? Colors.green : Colors.red,
                 ),
-                label: Text(c.isPaid ? 'Đã nộp HP' : 'Chưa nộp HP'),
-                onPressed: () => _togglePaid(s, c),
+                label: Text(c.isExempt ? 'Miễn học phí' : (c.isPaid ? 'Đã nộp HP' : 'Chưa nộp HP')),
+                onPressed: c.isExempt ? null : () => _togglePaid(s, c),
               ),
               OutlinedButton.icon(
                 onPressed: () => InvoicePdfService.showPrintSheet(

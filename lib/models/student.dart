@@ -39,6 +39,8 @@ class CourseEnrollment {
   final int preservedDays;
   final String? pauseReason;
   final int holidayBonusDays;
+  final int discountPercent;
+  final bool isExempt;
 
   CourseEnrollment({
     required this.id,
@@ -53,23 +55,53 @@ class CourseEnrollment {
     this.preservedDays = 0,
     this.pauseReason,
     this.holidayBonusDays = 0,
+    this.discountPercent = 0,
+    this.isExempt = false,
   });
 
   static DateTime dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  /// Học phí thực đóng sau khi áp dụng miễn giảm (10%-50%) hoặc miễn học phí (100%)
+  double get finalFee {
+    if (isExempt) return 0;
+    final pct = discountPercent.clamp(0, 50);
+    return (tuitionFee * (100 - pct) / 100).roundToDouble();
+  }
+
+  /// Ngày hạn đóng thực tế:
+  /// - Nếu chưa nộp HP và đang trong khóa mới: tính từ ngày bắt đầu khóa mới (startDate)
+  /// - Nếu khóa đã kết thúc (today > endDate): tính từ ngày bắt đầu khóa kế tiếp (= endDate)
+  /// - Nếu đã nộp HP: tính theo ngày kết thúc khóa (endDate)
+  DateTime get effectiveDueDate {
+    final today = dateOnly(DateTime.now());
+    if (!isPaid) {
+      if (today.isAfter(dateOnly(endDate))) return endDate;
+      return startDate;
+    }
+    return endDate;
+  }
 
   int remainingDays([DateTime? referenceDate]) {
     if (status == CourseStatus.preserved) return preservedDays;
     if (status == CourseStatus.completed) return 0;
     final today = dateOnly(referenceDate ?? DateTime.now());
-    return dateOnly(endDate).difference(today).inDays;
+    final due = !isPaid
+        ? (today.isAfter(dateOnly(endDate)) ? endDate : startDate)
+        : endDate;
+    return dateOnly(due).difference(today).inDays;
   }
 
   bool isOverdue([DateTime? referenceDate]) {
-    return status == CourseStatus.active && remainingDays(referenceDate) < 0;
+    if (isExempt || isPaid || status == CourseStatus.completed || status == CourseStatus.preserved) {
+      return false;
+    }
+    return remainingDays(referenceDate) < 0;
   }
 
   bool isDueSoon([DateTime? referenceDate]) {
-    if (status != CourseStatus.active) return false;
+    if (status == CourseStatus.completed || status == CourseStatus.preserved) {
+      return false;
+    }
     final d = remainingDays(referenceDate);
     return d >= 0 && d <= reminderDaysBefore;
   }
@@ -116,6 +148,8 @@ class CourseEnrollment {
     int? preservedDays,
     String? pauseReason,
     int? holidayBonusDays,
+    int? discountPercent,
+    bool? isExempt,
     bool clearPause = false,
   }) {
     return CourseEnrollment(
@@ -131,6 +165,8 @@ class CourseEnrollment {
       preservedDays: preservedDays ?? this.preservedDays,
       pauseReason: clearPause ? null : (pauseReason ?? this.pauseReason),
       holidayBonusDays: holidayBonusDays ?? this.holidayBonusDays,
+      discountPercent: discountPercent ?? this.discountPercent,
+      isExempt: isExempt ?? this.isExempt,
     );
   }
 
@@ -147,6 +183,8 @@ class CourseEnrollment {
         'preservedDays': preservedDays,
         'pauseReason': pauseReason,
         'holidayBonusDays': holidayBonusDays,
+        'discountPercent': discountPercent,
+        'isExempt': isExempt,
       };
 
   factory CourseEnrollment.fromMap(Map<String, dynamic> map) {
@@ -170,6 +208,8 @@ class CourseEnrollment {
       preservedDays: (map['preservedDays'] as int?) ?? 0,
       pauseReason: map['pauseReason'] as String?,
       holidayBonusDays: (map['holidayBonusDays'] as int?) ?? 0,
+      discountPercent: (map['discountPercent'] as int?) ?? 0,
+      isExempt: (map['isExempt'] as bool?) ?? false,
     );
   }
 }
@@ -240,6 +280,38 @@ class Student {
   static DateTime dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
 
   int get headcount => members.isNotEmpty ? members.length : 1;
+
+  /// Đánh giá 1-5 sao vàng dựa trên lịch sử đóng học phí đúng hạn
+  int get starRating {
+    if (courses.isEmpty) return 5;
+    int maxOverdueDays = 0;
+    bool hasUnpaidActive = false;
+    bool hasUnpaidUpcoming = false;
+
+    for (final c in courses) {
+      if (c.isExempt || c.isPaid || c.status == CourseStatus.completed || c.status == CourseStatus.preserved) {
+        continue;
+      }
+      final days = c.remainingDays();
+      if (days < 0) {
+        final over = days.abs();
+        if (over > maxOverdueDays) maxOverdueDays = over;
+      }
+      if (!c.isPaid) {
+        if (c.status == CourseStatus.upcoming) {
+          hasUnpaidUpcoming = true;
+        } else {
+          hasUnpaidActive = true;
+        }
+      }
+    }
+
+    if (maxOverdueDays > 30) return 1;
+    if (maxOverdueDays >= 8) return 2;
+    if (maxOverdueDays >= 1) return 3;
+    if (hasUnpaidActive || hasUnpaidUpcoming) return 4;
+    return 5;
+  }
 
   int get owedMakeupCount {
     final absent = attendance.where((a) => a.status == 'absent').length;

@@ -21,6 +21,12 @@ function getOrCreateSheet(ss, name) {
   return sh;
 }
 
+function fmtVN(iso) {
+  const s = String(iso || '').slice(0, 10);
+  const p = s.split('-');
+  return p.length === 3 ? (p[2] + '/' + p[1] + '/' + p[0]) : s;
+}
+
 function jsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
@@ -76,8 +82,8 @@ function doPost(e) {
           s.isGroup ? (s.groupName || 'Nhóm') : 'Cá nhân',
           hc,
           c.courseName || '',
-          String(c.startDate || '').slice(0, 10),
-          String(c.endDate || '').slice(0, 10),
+          fmtVN(c.startDate),
+          fmtVN(c.endDate),
           Number(c.tuitionFee || 0),
           c.isPaid ? 'Đã nộp' : 'Chưa nộp',
           s.phone || '',

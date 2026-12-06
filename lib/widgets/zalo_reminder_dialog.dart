@@ -25,11 +25,11 @@ String buildZaloTuitionMessage({
   final bankBlock = settings.hasBankConfig
       ? '\nThông tin chuyển khoản (${settings.bankCode}):\n'
           '• STK: ${settings.bankAccount} (${settings.bankOwner})\n'
-          '• Mã QR: ${VietQrService.buildQuickLink(bankCode: settings.bankCode, accountNo: settings.bankAccount, amount: course.tuitionFee.toInt(), description: 'HP ${student.fullName}', accountName: settings.bankOwner)}\n'
+          '• Mã QR: ${VietQrService.buildQuickLink(bankCode: settings.bankCode, accountNo: settings.bankAccount, amount: course.finalFee.toInt(), description: 'HP ${student.fullName}', accountName: settings.bankOwner)}\n'
       : '\n';
   return 'Chào chị, em xin gửi thông báo học phí khóa mới cho cháu nhé!\n'
       '- Khóa học 3 tháng: $nextPeriod\n'
-      '- Học phí: ${currency.format(course.tuitionFee)}'
+      '- Học phí: ${currency.format(course.finalFee)}'
       '$bankBlock'
       'Chị sắp xếp đóng giúp em nhé. Cảm ơn chị nhiều!';
 }

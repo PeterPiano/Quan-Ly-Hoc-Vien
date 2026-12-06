@@ -34,6 +34,9 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
   late DateTime _startDate;
   late DateTime _endDate;
   late bool _isPaid;
+  late int _discountPercent;
+  late bool _isExempt;
+  static const _discountOptions = [0, 10, 15, 20, 25, 30, 40, 50];
 
   @override
   void initState() {
@@ -67,6 +70,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _startDate = currentCourse?.startDate ?? today;
     _endDate = currentCourse?.endDate ?? today.add(const Duration(days: 90));
     _isPaid = currentCourse?.isPaid ?? true;
+    _discountPercent = currentCourse?.discountPercent ?? 0;
+    _isExempt = currentCourse?.isExempt ?? false;
   }
 
   @override
@@ -123,7 +128,9 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           startDate: _startDate,
           endDate: _endDate,
           reminderDaysBefore: rem,
-          isPaid: _isPaid,
+          isPaid: _isExempt ? true : _isPaid,
+          discountPercent: _isExempt ? 0 : _discountPercent,
+          isExempt: _isExempt,
         );
       } else {
         existingCourses.add(
@@ -134,7 +141,9 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
             startDate: _startDate,
             endDate: _endDate,
             reminderDaysBefore: rem,
-            isPaid: _isPaid,
+            isPaid: _isExempt ? true : _isPaid,
+            discountPercent: _isExempt ? 0 : _discountPercent,
+            isExempt: _isExempt,
           ),
         );
       }
@@ -178,7 +187,9 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
             startDate: _startDate,
             endDate: _endDate,
             reminderDaysBefore: rem,
-            isPaid: _isPaid,
+            isPaid: _isExempt ? true : _isPaid,
+            discountPercent: _isExempt ? 0 : _discountPercent,
+            isExempt: _isExempt,
           ),
         ],
       ),
@@ -384,12 +395,39 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                value: _discountOptions.contains(_discountPercent) ? _discountPercent : 0,
+                decoration: const InputDecoration(
+                  labelText: 'Miễn giảm học phí (%)',
+                  border: OutlineInputBorder(),
+                ),
+                items: _discountOptions
+                    .map((p) => DropdownMenuItem(
+                          value: p,
+                          child: Text(p == 0 ? 'Không giảm (0%)' : 'Giảm $p% học phí'),
+                        ))
+                    .toList(),
+                onChanged: _isExempt
+                    ? null
+                    : (v) => setState(() => _discountPercent = v ?? 0),
+              ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Đã nộp học phí'),
-                value: _isPaid,
-                onChanged: (v) => setState(() => _isPaid = v ?? true),
+                title: const Text('Miễn học phí (100%)'),
+                value: _isExempt,
+                onChanged: (v) => setState(() {
+                  _isExempt = v ?? false;
+                  if (_isExempt) _isPaid = true;
+                }),
               ),
+              if (!_isExempt)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Đã nộp học phí'),
+                  value: _isPaid,
+                  onChanged: (v) => setState(() => _isPaid = v ?? true),
+                ),
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,

@@ -1,7 +1,7 @@
 name: hung_music_manager
-description: Ứng dụng Android quản lý khóa học và học phí cho trung tâm âm nhạc (mặc định Hùng Music, có thể tùy chỉnh tên trung tâm).
+description: Ứng dụng Android quản lý khóa học và học phí cho trung tâm âm nhạc Hùng Music Academy.
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -17,6 +17,13 @@ dependencies:
   pdf: ^3.11.1
   printing: ^5.13.4
   url_launcher: ^6.3.0
+  file_picker: ^8.1.2
+  excel: ^4.0.6
+  archive: ^3.6.1
+  xml: ^6.5.0
+  share_plus: ^10.0.2
+  path_provider: ^2.1.4
+  http: ^1.2.2
 
 dev_dependencies:
   flutter_test:
@@ -27,3 +34,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/initial_students.json
+    - assets/fonts/DejaVuSans.ttf
+    - assets/fonts/DejaVuSans-Bold.ttf
+    - assets/fonts/DejaVuSans-Oblique.ttf

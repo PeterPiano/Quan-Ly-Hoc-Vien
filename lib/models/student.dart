@@ -2,6 +2,30 @@ import 'dart:convert';
 
 enum CourseStatus { active, preserved, upcoming, completed }
 
+class AttendanceRecord {
+  final String date; // YYYY-MM-DD
+  final String status; // 'present' | 'absent' | 'makeup'
+  final String note;
+
+  AttendanceRecord({
+    required this.date,
+    required this.status,
+    this.note = '',
+  });
+
+  Map<String, dynamic> toMap() => {
+        'date': date,
+        'status': status,
+        'note': note,
+      };
+
+  factory AttendanceRecord.fromMap(Map<String, dynamic> map) => AttendanceRecord(
+        date: (map['date'] as String?) ?? '',
+        status: (map['status'] as String?) ?? 'present',
+        note: (map['note'] as String?) ?? '',
+      );
+}
+
 class CourseEnrollment {
   final String id;
   final String courseName;
@@ -190,6 +214,10 @@ class Student {
   final List<String> members;
   final String phone;
   final String notes;
+  final List<String> scheduleDays; // e.g. ['T3', 'T5']
+  final String scheduleSlot; // e.g. '18:00'
+  final String progressNote; // e.g. 'Methode Rose bài 18'
+  final List<AttendanceRecord> attendance;
   final List<CourseEnrollment> courses;
 
   Student({
@@ -200,10 +228,25 @@ class Student {
     List<String>? members,
     this.phone = '',
     this.notes = '',
+    List<String>? scheduleDays,
+    this.scheduleSlot = '',
+    this.progressNote = '',
+    List<AttendanceRecord>? attendance,
     required this.courses,
-  }) : members = members ?? [fullName];
+  })  : members = members ?? [fullName],
+        scheduleDays = scheduleDays ?? const [],
+        attendance = attendance ?? const [];
 
   static DateTime dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  int get headcount => members.isNotEmpty ? members.length : 1;
+
+  int get owedMakeupCount {
+    final absent = attendance.where((a) => a.status == 'absent').length;
+    final makeup = attendance.where((a) => a.status == 'makeup').length;
+    final diff = absent - makeup;
+    return diff > 0 ? diff : 0;
+  }
 
   Student copyWith({
     String? id,
@@ -213,6 +256,10 @@ class Student {
     List<String>? members,
     String? phone,
     String? notes,
+    List<String>? scheduleDays,
+    String? scheduleSlot,
+    String? progressNote,
+    List<AttendanceRecord>? attendance,
     List<CourseEnrollment>? courses,
   }) {
     return Student(
@@ -223,6 +270,10 @@ class Student {
       members: members ?? this.members,
       phone: phone ?? this.phone,
       notes: notes ?? this.notes,
+      scheduleDays: scheduleDays ?? this.scheduleDays,
+      scheduleSlot: scheduleSlot ?? this.scheduleSlot,
+      progressNote: progressNote ?? this.progressNote,
+      attendance: attendance ?? this.attendance,
       courses: courses ?? this.courses,
     );
   }
@@ -235,6 +286,10 @@ class Student {
         'members': members,
         'phone': phone,
         'notes': notes,
+        'scheduleDays': scheduleDays,
+        'scheduleSlot': scheduleSlot,
+        'progressNote': progressNote,
+        'attendance': attendance.map((a) => a.toMap()).toList(),
         'courses': courses.map((c) => c.toMap()).toList(),
       };
 
@@ -248,6 +303,16 @@ class Student {
             : [map['fullName'] as String],
         phone: (map['phone'] as String?) ?? '',
         notes: (map['notes'] as String?) ?? '',
+        scheduleDays: map['scheduleDays'] != null
+            ? List<String>.from(map['scheduleDays'] as List<dynamic>)
+            : const [],
+        scheduleSlot: (map['scheduleSlot'] as String?) ?? '',
+        progressNote: (map['progressNote'] as String?) ?? '',
+        attendance: map['attendance'] != null
+            ? (map['attendance'] as List<dynamic>)
+                .map((e) => AttendanceRecord.fromMap(e as Map<String, dynamic>))
+                .toList()
+            : const [],
         courses: (map['courses'] as List<dynamic>)
             .map((e) => CourseEnrollment.fromMap(e as Map<String, dynamic>))
             .toList(),

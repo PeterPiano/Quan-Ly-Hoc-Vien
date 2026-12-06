@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/student.dart';
+import '../services/storage_service.dart';
+import '../services/vietqr_service.dart';
 
 String buildZaloTuitionMessage({
-  required String centerName,
+  required AppSettings settings,
   required Student student,
   required CourseEnrollment course,
 }) {
@@ -20,22 +22,28 @@ String buildZaloTuitionMessage({
   final nextEnd = course.isPaid ? nextStart.add(Duration(days: dur)) : course.endDate;
   final nextPeriod = '${df.format(nextStart)} - ${df.format(nextEnd)}';
 
+  final bankBlock = settings.hasBankConfig
+      ? '\nThông tin chuyển khoản (${settings.bankCode}):\n'
+          '• STK: ${settings.bankAccount} (${settings.bankOwner})\n'
+          '• Mã QR: ${VietQrService.buildQuickLink(bankCode: settings.bankCode, accountNo: settings.bankAccount, amount: course.tuitionFee.toInt(), description: 'HP ${student.fullName}', accountName: settings.bankOwner)}\n'
+      : '\n';
   return 'Chào chị, em xin gửi thông báo học phí khóa mới cho cháu nhé!\n'
       '- Khóa học 3 tháng: $nextPeriod\n'
-      '- Học phí: ${currency.format(course.tuitionFee)}\n'
+      '- Học phí: ${currency.format(course.tuitionFee)}'
+      '$bankBlock'
       'Chị sắp xếp đóng giúp em nhé. Cảm ơn chị nhiều!';
 }
 
 Future<String?> showZaloReminderDialog({
   required BuildContext context,
-  required String centerName,
+  required AppSettings settings,
   required Student student,
   required CourseEnrollment course,
 }) async {
   final phoneCtrl = TextEditingController(text: student.phone);
   final msgCtrl = TextEditingController(
     text: buildZaloTuitionMessage(
-      centerName: centerName,
+      settings: settings,
       student: student,
       course: course,
     ),

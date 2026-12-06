@@ -7,41 +7,89 @@ class AppSettings {
   final String centerName;
   final String centerSubtitle;
   final int defaultReminderDays;
+  final String bankCode;
+  final String bankAccount;
+  final String bankOwner;
+  final String googleSyncUrl;
+  final String googleSyncKey;
 
   const AppSettings({
     this.centerName = 'Hùng Music Academy',
     this.centerSubtitle = 'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
     this.defaultReminderDays = 5,
+    this.bankCode = 'MB',
+    this.bankAccount = '',
+    this.bankOwner = 'HUNG MUSIC ACADEMY',
+    this.googleSyncUrl = '',
+    this.googleSyncKey = 'hungmusic2026',
   });
+
+  bool get hasBankConfig => bankAccount.trim().isNotEmpty;
+  bool get hasGoogleSync => googleSyncUrl.trim().startsWith('https://');
 
   AppSettings copyWith({
     String? centerName,
     String? centerSubtitle,
     int? defaultReminderDays,
+    String? bankCode,
+    String? bankAccount,
+    String? bankOwner,
+    String? googleSyncUrl,
+    String? googleSyncKey,
   }) {
     return AppSettings(
       centerName: centerName ?? this.centerName,
       centerSubtitle: centerSubtitle ?? this.centerSubtitle,
       defaultReminderDays: defaultReminderDays ?? this.defaultReminderDays,
+      bankCode: bankCode ?? this.bankCode,
+      bankAccount: bankAccount ?? this.bankAccount,
+      bankOwner: bankOwner ?? this.bankOwner,
+      googleSyncUrl: googleSyncUrl ?? this.googleSyncUrl,
+      googleSyncKey: googleSyncKey ?? this.googleSyncKey,
     );
   }
+
+  Map<String, dynamic> toMap() => {
+        'centerName': centerName,
+        'centerSubtitle': centerSubtitle,
+        'defaultReminderDays': defaultReminderDays,
+        'bankCode': bankCode,
+        'bankAccount': bankAccount,
+        'bankOwner': bankOwner,
+        'googleSyncUrl': googleSyncUrl,
+        'googleSyncKey': googleSyncKey,
+      };
+
+  factory AppSettings.fromMap(Map<String, dynamic> map) => AppSettings(
+        centerName: (map['centerName'] as String?) ?? 'Hùng Music Academy',
+        centerSubtitle: (map['centerSubtitle'] as String?) ??
+            'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
+        defaultReminderDays: (map['defaultReminderDays'] as int?) ?? 5,
+        bankCode: (map['bankCode'] as String?) ?? 'MB',
+        bankAccount: (map['bankAccount'] as String?) ?? '',
+        bankOwner: (map['bankOwner'] as String?) ?? 'HUNG MUSIC ACADEMY',
+        googleSyncUrl: (map['googleSyncUrl'] as String?) ?? '',
+        googleSyncKey: (map['googleSyncKey'] as String?) ?? 'hungmusic2026',
+      );
 }
 
 class StorageService {
   static const _studentsKey = 'hm_students_v3_nov2026';
   static const _holidayLogsKey = 'hm_holiday_logs_v2';
-  static const _centerNameKey = 'hm_center_name';
-  static const _centerSubtitleKey = 'hm_center_subtitle';
-  static const _defaultReminderKey = 'hm_default_reminder_days';
+  static const _settingsKey = 'hm_settings_v2';
 
   Future<AppSettings> loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_settingsKey);
+      if (raw != null && raw.isNotEmpty) {
+        return AppSettings.fromMap(json.decode(raw) as Map<String, dynamic>);
+      }
       return AppSettings(
-        centerName: prefs.getString(_centerNameKey) ?? 'Hùng Music Academy',
-        centerSubtitle: prefs.getString(_centerSubtitleKey) ??
+        centerName: prefs.getString('hm_center_name') ?? 'Hùng Music Academy',
+        centerSubtitle: prefs.getString('hm_center_subtitle') ??
             'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
-        defaultReminderDays: prefs.getInt(_defaultReminderKey) ?? 5,
+        defaultReminderDays: prefs.getInt('hm_default_reminder_days') ?? 5,
       );
     } catch (_) {
       return const AppSettings();
@@ -51,9 +99,7 @@ class StorageService {
   Future<void> saveSettings(AppSettings settings) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_centerNameKey, settings.centerName);
-      await prefs.setString(_centerSubtitleKey, settings.centerSubtitle);
-      await prefs.setInt(_defaultReminderKey, settings.defaultReminderDays);
+      await prefs.setString(_settingsKey, json.encode(settings.toMap()));
     } catch (_) {}
   }
 

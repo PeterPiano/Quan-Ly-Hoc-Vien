@@ -1,22 +1,37 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../models/student.dart';
+import 'storage_service.dart';
+import 'vietqr_service.dart';
 
 class InvoicePdfService {
   static Future<Uint8List> buildInvoicePdf({
-    required String centerName,
-    required String centerSubtitle,
+    required AppSettings settings,
     required Student student,
     required CourseEnrollment course,
     required PdfPageFormat format,
   }) async {
-    final fontRegular = await PdfGoogleFonts.notoSansRegular();
-    final fontBold = await PdfGoogleFonts.notoSansBold();
-    final fontItalic = await PdfGoogleFonts.notoSansItalic();
+    final centerName = settings.centerName;
+    final centerSubtitle = settings.centerSubtitle;
+    final qrPayload = settings.hasBankConfig
+        ? VietQrService.buildEmvPayload(
+            bankCode: settings.bankCode,
+            accountNo: settings.bankAccount,
+            amount: course.tuitionFee.toInt(),
+            description: 'HP ${student.fullName} ${course.courseName}',
+          )
+        : '';
+    final fontRegular =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+    final fontBold =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
+    final fontItalic = pw.Font.ttf(
+        await rootBundle.load('assets/fonts/DejaVuSans-Oblique.ttf'));
 
     final df = DateFormat('dd/MM/yyyy');
     final currency = NumberFormat.currency(
@@ -224,8 +239,38 @@ class InvoicePdfService {
               pw.Spacer(),
               pw.Divider(borderStyle: pw.BorderStyle.dashed),
               pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.end,
+                mainAxisAlignment: qrPayload.isNotEmpty
+                    ? pw.MainAxisAlignment.spaceBetween
+                    : pw.MainAxisAlignment.end,
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
+                  if (qrPayload.isNotEmpty)
+                    pw.Column(
+                      children: [
+                        pw.BarcodeWidget(
+                          barcode: pw.Barcode.qrCode(),
+                          data: qrPayload,
+                          width: isA6 ? 54 : 70,
+                          height: isA6 ? 54 : 70,
+                        ),
+                        pw.SizedBox(height: 2),
+                        pw.Text(
+                          'Quét VietQR (${settings.bankCode})',
+                          style: pw.TextStyle(
+                            font: fontBold,
+                            fontSize: baseSize - 2.5,
+                            color: PdfColors.indigo900,
+                          ),
+                        ),
+                        pw.Text(
+                          settings.bankAccount,
+                          style: pw.TextStyle(
+                            font: fontRegular,
+                            fontSize: baseSize - 2.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   pw.Column(
                     children: [
                       pw.Text(
@@ -287,8 +332,7 @@ class InvoicePdfService {
 
   static Future<void> showPrintSheet({
     required BuildContext context,
-    required String centerName,
-    required String centerSubtitle,
+    required AppSettings settings,
     required Student student,
     required CourseEnrollment course,
   }) async {
@@ -333,8 +377,7 @@ class InvoicePdfService {
                   name: 'HoaDon_${student.fullName}.pdf',
                   format: selectedFormat,
                   onLayout: (_) => buildInvoicePdf(
-                    centerName: centerName,
-                    centerSubtitle: centerSubtitle,
+                    settings: settings,
                     student: student,
                     course: course,
                     format: selectedFormat,

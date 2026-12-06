@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/student.dart';
+import '../services/google_sync_service.dart';
+import '../services/import_service.dart';
 import '../services/invoice_pdf_service.dart';
 import '../services/notification_service.dart';
+import '../services/report_backup_service.dart';
 import '../services/storage_service.dart';
+import '../services/vietqr_service.dart';
 import '../widgets/preserve_resume_dialogs.dart';
 import '../widgets/student_form_sheet.dart';
 import '../widgets/zalo_reminder_dialog.dart';
@@ -23,7 +27,15 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tabIndex = 0;
   String _searchQuery = '';
   String _statusFilter = 'all';
+  String _selectedDay = _todayCode();
   bool _loading = true;
+
+  static const _weekDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+  static String _todayCode() {
+    const map = {1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN'};
+    return map[DateTime.now().weekday] ?? 'T2';
+  }
 
   final _currency = NumberFormat.currency(
     locale: 'vi_VN',
@@ -50,10 +62,12 @@ class _HomeScreenState extends State<HomeScreen> {
         _holidayLogs = logs;
         _loading = false;
       });
-      // Đồng bộ thông báo ở nền sau khi giao diện đã hiện
       NotificationService.instance
           .syncAll(students, settings.centerName)
           .catchError((_) {});
+      if (settings.hasGoogleSync) {
+        _pullFromGoogle(silent: true);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -66,6 +80,110 @@ class _HomeScreenState extends State<HomeScreen> {
     NotificationService.instance
         .syncAll(_students, _settings.centerName)
         .catchError((_) {});
+    if (_settings.hasGoogleSync) {
+      GoogleSyncService.pushToGoogle(
+        settings: _settings,
+        students: _students,
+        holidayLogs: _holidayLogs,
+      ).catchError((_) => GoogleSyncResult(ok: false, message: ''));
+    }
+  }
+
+  Future<void> _pushToGoogle() async {
+    _snack('Đang đẩy dữ liệu lên Google...');
+    final res = await GoogleSyncService.pushToGoogle(
+      settings: _settings,
+      students: _students,
+      holidayLogs: _holidayLogs,
+    );
+    _snack(res.message);
+  }
+
+  Future<void> _pullFromGoogle({bool silent = false}) async {
+    if (!silent) _snack('Đang tải dữ liệu từ Google...');
+    final res = await GoogleSyncService.pullFromGoogle(settings: _settings);
+    if (res.ok && res.students != null) {
+      if (!mounted) return;
+      setState(() {
+        if (res.settings != null) _settings = res.settings!;
+        _students = res.students!;
+        if (res.holidayLogs != null) _holidayLogs = res.holidayLogs!;
+      });
+      await _storage.saveSettings(_settings);
+      await _storage.saveStudents(_students);
+      await _storage.saveHolidayLogs(_holidayLogs);
+      if (!silent) _snack(res.message);
+    } else if (!silent) {
+      _snack(res.message);
+    }
+  }
+
+  Future<void> _editGoogleSyncDialog() async {
+    final urlCtrl = TextEditingController(text: _settings.googleSyncUrl);
+    final keyCtrl = TextEditingController(text: _settings.googleSyncKey);
+    final saved = await showDialog<AppSettings>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đồng bộ 2 chiều Google Sheets'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Dán URL Google Apps Script Web App giống nhau trên cả Web App và Android để mọi thay đổi tự động đồng bộ lên Google Sheets.',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: urlCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'URL Google Apps Script (https://script.google.com/...)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: keyCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Mã bảo mật (Sync Key)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              ctx,
+              _settings.copyWith(
+                googleSyncUrl: urlCtrl.text.trim(),
+                googleSyncKey: keyCtrl.text.trim(),
+              ),
+            ),
+            child: const Text('Lưu & Kết nối'),
+          ),
+        ],
+      ),
+    );
+    if (saved == null) return;
+    setState(() => _settings = saved);
+    await _storage.saveSettings(saved);
+    if (saved.hasGoogleSync) {
+      await _pushToGoogle();
+    } else {
+      _snack('Đã lưu cấu hình đồng bộ.');
+    }
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _addOrEditStudent([Student? existing]) async {
@@ -88,6 +206,25 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _persistAll();
+  }
+
+  Future<void> _markAttendance(Student student, String status) async {
+    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    setState(() {
+      final idx = _students.indexWhere((s) => s.id == student.id);
+      if (idx == -1) return;
+      final list = List<AttendanceRecord>.from(_students[idx].attendance);
+      list.removeWhere((a) => a.date == todayStr && a.status == status);
+      list.insert(0, AttendanceRecord(date: todayStr, status: status));
+      _students[idx] = _students[idx].copyWith(attendance: list);
+    });
+    await _persistAll();
+    final label = status == 'present'
+        ? 'Có mặt'
+        : status == 'absent'
+            ? 'Nghỉ (cộng 1 buổi bù)'
+            : 'Đã học bù';
+    _snack('${student.fullName}: $label');
   }
 
   Future<void> _prepareNextCourse(Student student, CourseEnrollment prev) async {
@@ -123,10 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _persistAll();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Đã chuẩn bị "${nextCourse.courseName}" cho ${student.fullName}')),
-    );
+    _snack('Đã chuẩn bị "${nextCourse.courseName}" cho ${student.fullName}');
   }
 
   Future<void> _togglePaid(Student student, CourseEnrollment course) async {
@@ -146,13 +280,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _handlePreserve(Student student, CourseEnrollment course) async {
     final updated = await showPreserveDialog(context, student, course);
     if (updated == null) return;
-    _replaceCourse(student.id, updated);
+    await _replaceCourse(student.id, updated);
   }
 
   Future<void> _handleResume(Student student, CourseEnrollment course) async {
     final updated = await showResumeDialog(context, student, course);
     if (updated == null) return;
-    _replaceCourse(student.id, updated);
+    await _replaceCourse(student.id, updated);
   }
 
   Future<void> _replaceCourse(String studentId, CourseEnrollment updated) async {
@@ -202,12 +336,20 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _persistAll();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Đã cộng bù +${res.days} ngày (${res.name}) cho $affected khóa học'),
-      ),
-    );
+    _snack('Đã cộng bù +${res.days} ngày (${res.name}) cho $affected khóa học');
+  }
+
+  Future<void> _importFromFile() async {
+    try {
+      final imported = await ImportService.pickAndImportFile();
+      if (imported.isEmpty) return;
+      final count = imported.fold<int>(0, (sum, s) => sum + s.headcount);
+      setState(() => _students.insertAll(0, imported));
+      await _persistAll();
+      _snack('Đã nhập thành công $count học viên (${imported.length} hồ sơ)!');
+    } catch (_) {
+      _snack('Không thể đọc file. Vui lòng chọn file .docx, .xlsx hoặc .txt hợp lệ.');
+    }
   }
 
   Future<void> _deleteStudent(Student student) async {
@@ -215,58 +357,103 @@ class _HomeScreenState extends State<HomeScreen> {
     await _persistAll();
   }
 
-  Future<void> _editCenterNameDialog() async {
+  Future<void> _editCenterAndBankDialog() async {
     final nameCtrl = TextEditingController(text: _settings.centerName);
     final subCtrl = TextEditingController(text: _settings.centerSubtitle);
+    final accCtrl = TextEditingController(text: _settings.bankAccount);
+    final ownerCtrl = TextEditingController(text: _settings.bankOwner);
+    String selectedBank = _settings.bankCode;
+
     final saved = await showDialog<AppSettings>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tùy chỉnh tên trung tâm'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tên trung tâm',
-                border: OutlineInputBorder(),
-              ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Trung tâm & Tài khoản VietQR'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên trung tâm',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: subCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Khẩu hiệu / Mô tả',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const Divider(height: 20),
+                DropdownButtonFormField<String>(
+                  value: selectedBank,
+                  decoration: const InputDecoration(
+                    labelText: 'Ngân hàng nhận học phí (VietQR)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: VietQrService.banks
+                      .map((b) => DropdownMenuItem(
+                            value: b.code,
+                            child: Text('${b.name} (${b.code})'),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDlgState(() => selectedBank = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: accCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Số tài khoản ngân hàng',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: ownerCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên chủ tài khoản (không dấu)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: subCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Mô tả / Khẩu hiệu',
-                border: OutlineInputBorder(),
-              ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+                Navigator.pop(
+                  ctx,
+                  _settings.copyWith(
+                    centerName: nameCtrl.text.trim(),
+                    centerSubtitle: subCtrl.text.trim(),
+                    bankCode: selectedBank,
+                    bankAccount: accCtrl.text.trim(),
+                    bankOwner: ownerCtrl.text.trim(),
+                  ),
+                );
+              },
+              child: const Text('Lưu'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
-              Navigator.pop(
-                ctx,
-                _settings.copyWith(
-                  centerName: nameCtrl.text.trim(),
-                  centerSubtitle: subCtrl.text.trim(),
-                ),
-              );
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
       ),
     );
     if (saved == null) return;
     setState(() => _settings = saved);
     await _storage.saveSettings(saved);
-    await NotificationService.instance.syncAll(_students, saved.centerName);
+    _snack('Đã lưu cài đặt trung tâm & VietQR!');
   }
 
   List<(Student, CourseEnrollment)> get _allEnrollments {
@@ -285,10 +472,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final reminderList = all
         .where((e) => e.$2.isOverdue() || e.$2.isDueSoon() || !e.$2.isPaid)
         .toList();
-    final preservedCount =
-        all.where((e) => e.$2.status == CourseStatus.preserved).length;
+    final totalPeople = _students.fold<int>(0, (sum, s) => sum + s.headcount);
+    final totalGroups = _students.where((s) => s.isGroup).length;
     final paidRevenue = all
         .where((e) => e.$2.isPaid)
+        .fold<double>(0, (sum, e) => sum + e.$2.tuitionFee);
+    final unpaidRevenue = all
+        .where((e) => !e.$2.isPaid)
         .fold<double>(0, (sum, e) => sum + e.$2.tuitionFee);
 
     return Scaffold(
@@ -308,14 +498,27 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Đồng bộ Google ngay',
+            onPressed: _settings.hasGoogleSync ? () => _pullFromGoogle() : _editGoogleSyncDialog,
+            icon: Icon(
+              Icons.cloud_sync_outlined,
+              color: _settings.hasGoogleSync ? Colors.green : null,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Nhập Word / Excel / TXT',
+            onPressed: _importFromFile,
+            icon: const Icon(Icons.upload_file_outlined),
+          ),
+          IconButton(
             tooltip: 'Cộng bù Lễ / Tết',
             onPressed: _applyHolidayBonus,
             icon: const Icon(Icons.event_available_outlined),
           ),
           IconButton(
-            tooltip: 'Đổi tên trung tâm',
-            onPressed: _editCenterNameDialog,
-            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Cài đặt Trung tâm & VietQR',
+            onPressed: _editCenterAndBankDialog,
+            icon: const Icon(Icons.qr_code_2),
           ),
         ],
       ),
@@ -324,8 +527,15 @@ class _HomeScreenState extends State<HomeScreen> {
           : IndexedStack(
               index: _tabIndex,
               children: [
-                _buildDashboard(reminderList, preservedCount, paidRevenue),
+                _buildDashboard(
+                  reminderList,
+                  totalPeople,
+                  totalGroups,
+                  paidRevenue,
+                  unpaidRevenue,
+                ),
                 _buildStudentList(),
+                _buildScheduleAndAttendanceTab(),
                 _buildRemindersTab(reminderList),
                 _buildSettingsTab(),
               ],
@@ -342,12 +552,19 @@ class _HomeScreenState extends State<HomeScreen> {
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
         destinations: [
           const NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart),
             label: 'Tổng quan',
           ),
           const NavigationDestination(
             icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
             label: 'Học viên',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Lịch & Điểm danh',
           ),
           NavigationDestination(
             icon: Badge(
@@ -368,12 +585,83 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildDashboard(
     List<(Student, CourseEnrollment)> reminderList,
-    int preservedCount,
+    int totalPeople,
+    int totalGroups,
     double paidRevenue,
+    double unpaidRevenue,
   ) {
+    // Breakdown by subject
+    final subjectCount = <String, int>{'Piano': 0, 'Organ': 0, 'Guitar': 0, 'Khác': 0};
+    for (final s in _students) {
+      final cname = s.courses.isNotEmpty ? s.courses.first.courseName.toLowerCase() : '';
+      if (cname.contains('piano')) {
+        subjectCount['Piano'] = subjectCount['Piano']! + s.headcount;
+      } else if (cname.contains('organ')) {
+        subjectCount['Organ'] = subjectCount['Organ']! + s.headcount;
+      } else if (cname.contains('guitar')) {
+        subjectCount['Guitar'] = subjectCount['Guitar']! + s.headcount;
+      } else {
+        subjectCount['Khác'] = subjectCount['Khác']! + s.headcount;
+      }
+    }
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       children: [
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.55,
+          children: [
+            _statCard('Tổng học viên ($totalGroups nhóm)', '$totalPeople', Colors.indigo),
+            _statCard('Sắp hết / Chưa nộp', '${reminderList.length}', Colors.orange),
+            _statCard('Đã thu học phí', _currency.format(paidRevenue), Colors.teal),
+            _statCard('Chưa thu (Công nợ)', _currency.format(unpaidRevenue), Colors.red),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Thống kê theo bộ môn',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        await ReportBackupService.exportRevenueExcel(
+                          settings: _settings,
+                          students: _students,
+                        );
+                      },
+                      icon: const Icon(Icons.table_view, size: 16),
+                      label: const Text('Xuất Excel'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: subjectCount.entries
+                      .where((e) => e.value > 0)
+                      .map((e) => Chip(label: Text('${e.key}: ${e.value} HV')))
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Card(
           color: Colors.indigo.shade50,
           child: ListTile(
@@ -389,22 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.6,
-          children: [
-            _statCard('Tổng học viên', '${_students.length}', Colors.indigo),
-            _statCard('Cần nhắc / Chưa nộp', '${reminderList.length}', Colors.orange),
-            _statCard('Khóa bảo lưu', '$preservedCount', Colors.blue),
-            _statCard('Đã thu học phí', _currency.format(paidRevenue), Colors.teal),
-          ],
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Text(
           'Cần nhắc học phí & khóa tiếp theo (${reminderList.length})',
           style: Theme.of(context)
@@ -413,7 +686,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        ...reminderList.map((e) => _buildCourseCard(e.$1, e.$2)),
+        ...reminderList.take(8).map((e) => _buildCourseCard(e.$1, e.$2)),
       ],
     );
   }
@@ -431,14 +704,151 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               value,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 17,
                 fontWeight: FontWeight.bold,
                 color: color,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Text(title, style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 2),
+            Text(title, style: const TextStyle(fontSize: 11.5)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScheduleAndAttendanceTab() {
+    final scheduledToday = _students
+        .where((s) => s.scheduleDays.contains(_selectedDay))
+        .toList();
+    final unscheduled = _students.where((s) => s.scheduleDays.isEmpty).toList();
+
+    return Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: _weekDays
+                .map((d) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(d),
+                        selected: _selectedDay == d,
+                        onSelected: (_) => setState(() => _selectedDay = d),
+                      ),
+                    ))
+                .toList(),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              Text(
+                'Lịch học $_selectedDay (${scheduledToday.fold<int>(0, (s, x) => s + x.headcount)} HV)',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              const SizedBox(height: 8),
+              if (scheduledToday.isEmpty)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('Chưa có học viên nào xếp lịch vào ngày này. Bấm "Xếp lịch" bên dưới để gán thứ & ca học.'),
+                  ),
+                )
+              else
+                ...scheduledToday.map(_buildAttendanceCard),
+              if (unscheduled.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Chưa xếp ca học (${unscheduled.length} hồ sơ)',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+                ),
+                const SizedBox(height: 6),
+                ...unscheduled.map(
+                  (s) => Card(
+                    child: ListTile(
+                      title: Text(s.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        s.progressNote.isNotEmpty
+                            ? 'Tiến độ: ${s.progressNote}'
+                            : (s.courses.isNotEmpty ? s.courses.first.courseName : ''),
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: () => _addOrEditStudent(s),
+                        child: const Text('Xếp lịch'),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAttendanceCard(Student s) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.fullName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+                if (s.scheduleSlot.isNotEmpty)
+                  Chip(label: Text(s.scheduleSlot)),
+              ],
+            ),
+            if (s.progressNote.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'Giáo trình: ${s.progressNote}',
+                  style: TextStyle(fontSize: 12, color: Colors.indigo.shade700),
+                ),
+              ),
+            if (s.owedMakeupCount > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'Còn nợ ${s.owedMakeupCount} buổi học bù trong khóa',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.deepOrange,
+                  ),
+                ),
+              ),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton.tonal(
+                  onPressed: () => _markAttendance(s, 'present'),
+                  child: const Text('Có mặt'),
+                ),
+                OutlinedButton(
+                  onPressed: () => _markAttendance(s, 'absent'),
+                  child: const Text('Nghỉ'),
+                ),
+                OutlinedButton(
+                  onPressed: () => _markAttendance(s, 'makeup'),
+                  child: const Text('Đã học bù'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -450,6 +860,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final q = _searchQuery.toLowerCase();
       final matchText = q.isEmpty ||
           s.fullName.toLowerCase().contains(q) ||
+          s.progressNote.toLowerCase().contains(q) ||
           s.courses.any((c) => c.courseName.toLowerCase().contains(q));
       if (!matchText) return false;
       if (_statusFilter == 'unpaid') return s.courses.any((c) => !c.isPaid);
@@ -457,6 +868,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return s.courses.any((c) => c.status == CourseStatus.preserved);
       }
       if (_statusFilter == 'group') return s.isGroup;
+      if (_statusFilter == 'makeup') return s.owedMakeupCount > 0;
       return true;
     }).toList();
 
@@ -466,7 +878,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
             decoration: InputDecoration(
-              hintText: 'Tìm học viên hoặc khóa học...',
+              hintText: 'Tìm học viên, khóa học, giáo trình...',
               prefixIcon: const Icon(Icons.search),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               isDense: true,
@@ -502,6 +914,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 selected: _statusFilter == 'group',
                 onSelected: (_) => setState(() => _statusFilter = 'group'),
               ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Nợ buổi bù'),
+                selected: _statusFilter == 'makeup',
+                onSelected: (_) => setState(() => _statusFilter = 'makeup'),
+              ),
             ],
           ),
         ),
@@ -522,10 +940,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              '${s.fullName}${s.isGroup ? ' [${s.groupName}]' : ''} (${s.courses.length} khóa)',
+                              '${s.fullName}${s.isGroup ? ' [${s.groupName}]' : ''}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                                fontSize: 15.5,
                               ),
                             ),
                           ),
@@ -540,6 +958,35 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ],
                       ),
+                      if (s.scheduleDays.isNotEmpty || s.progressNote.isNotEmpty || s.owedMakeupCount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              if (s.scheduleDays.isNotEmpty)
+                                Text(
+                                  'Lịch: ${s.scheduleDays.join(", ")} ${s.scheduleSlot}',
+                                  style: const TextStyle(fontSize: 12, color: Colors.indigo),
+                                ),
+                              if (s.progressNote.isNotEmpty)
+                                Text(
+                                  '• Bài học: ${s.progressNote}',
+                                  style: const TextStyle(fontSize: 12, color: Colors.teal),
+                                ),
+                              if (s.owedMakeupCount > 0)
+                                Text(
+                                  '• Nợ ${s.owedMakeupCount} buổi bù',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.deepOrange,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ...s.courses.map((c) => _buildCourseCard(s, c, nested: true)),
                     ],
                   ),
@@ -602,8 +1049,7 @@ class _HomeScreenState extends State<HomeScreen> {
               OutlinedButton.icon(
                 onPressed: () => InvoicePdfService.showPrintSheet(
                   context: context,
-                  centerName: _settings.centerName,
-                  centerSubtitle: _settings.centerSubtitle,
+                  settings: _settings,
                   student: s,
                   course: c,
                 ),
@@ -614,7 +1060,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPressed: () async {
                   final updatedPhone = await showZaloReminderDialog(
                     context: context,
-                    centerName: _settings.centerName,
+                    settings: _settings,
                     student: s,
                     course: c,
                   );
@@ -669,11 +1115,121 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Card(
           child: ListTile(
-            leading: const Icon(Icons.storefront_outlined),
+            leading: const Icon(Icons.storefront_outlined, color: Colors.indigo),
             title: Text(_settings.centerName),
-            subtitle: Text(_settings.centerSubtitle),
+            subtitle: Text(
+              _settings.hasBankConfig
+                  ? 'VietQR: ${_settings.bankCode} • ${_settings.bankAccount}'
+                  : 'Chưa cấu hình tài khoản ngân hàng VietQR (bấm để nhập)',
+            ),
             trailing: const Icon(Icons.edit),
-            onTap: _editCenterNameDialog,
+            onTap: _editCenterAndBankDialog,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: Colors.blue.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.cloud_sync, color: Colors.indigo),
+                  title: const Text(
+                    'Đồng bộ tự động Google Sheets (Web ↔ Android)',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    _settings.hasGoogleSync
+                        ? 'Đang bật tự động đồng bộ lên Google'
+                        : 'Chưa kết nối URL Google Apps Script (bấm để cài đặt)',
+                  ),
+                  trailing: const Icon(Icons.settings),
+                  onTap: _editGoogleSyncDialog,
+                ),
+                if (_settings.hasGoogleSync)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _pushToGoogle,
+                        icon: const Icon(Icons.cloud_upload, size: 16),
+                        label: const Text('Đẩy lên Google'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _pullFromGoogle(),
+                        icon: const Icon(Icons.cloud_download, size: 16),
+                        label: const Text('Tải từ Google'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.cloud_upload_outlined, color: Colors.blue),
+            title: const Text('Sao lưu lên Google Drive'),
+            subtitle: const Text('Xuất toàn bộ dữ liệu (.json) để lưu lên Google Drive'),
+            trailing: const Icon(Icons.share),
+            onTap: () async {
+              await ReportBackupService.shareBackupToGoogleDrive(
+                settings: _settings,
+                students: _students,
+                holidayLogs: _holidayLogs,
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.cloud_download_outlined, color: Colors.green),
+            title: const Text('Khôi phục từ Google Drive / Máy'),
+            subtitle: const Text('Chọn file sao lưu .json để khôi phục dữ liệu'),
+            trailing: const Icon(Icons.folder_open),
+            onTap: () async {
+              final (s, list, logs) =
+                  await ReportBackupService.restoreBackupFromDriveOrDevice();
+              if (list == null) return;
+              setState(() {
+                if (s != null) _settings = s;
+                _students = list;
+                if (logs != null) _holidayLogs = logs;
+              });
+              await _storage.saveSettings(_settings);
+              await _persistAll();
+              _snack('Đã khôi phục dữ liệu thành công!');
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.upload_file, color: Colors.indigo),
+            title: const Text('Nhập danh sách Word / Excel / TXT'),
+            subtitle: const Text('Thêm nhanh học viên từ .docx, .xlsx, .txt'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _importFromFile,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.table_view, color: Colors.teal),
+            title: const Text('Xuất báo cáo doanh thu Excel (.xlsx)'),
+            subtitle: const Text('Tổng hợp học phí, công nợ, nợ buổi bù và tiến độ học'),
+            trailing: const Icon(Icons.download),
+            onTap: () async {
+              await ReportBackupService.exportRevenueExcel(
+                settings: _settings,
+                students: _students,
+              );
+            },
           ),
         ),
         const SizedBox(height: 12),

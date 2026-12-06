@@ -18,36 +18,66 @@ class StudentFormSheet extends StatefulWidget {
 
 class _StudentFormSheetState extends State<StudentFormSheet> {
   final _formKey = GlobalKey<FormState>();
+  late bool _isGroup;
+  late final TextEditingController _groupNameCtrl;
+  late final TextEditingController _membersCtrl;
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _notesCtrl;
+  late final TextEditingController _slotCtrl;
+  late final TextEditingController _progressCtrl;
+  late Set<String> _scheduleDays;
+  static const _allDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   late final TextEditingController _courseCtrl;
   late final TextEditingController _feeCtrl;
   late final TextEditingController _reminderCtrl;
   late DateTime _startDate;
   late DateTime _endDate;
-  bool _isPaid = true;
+  late bool _isPaid;
 
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
+    final currentCourse = (e != null && e.courses.isNotEmpty) ? e.courses.first : null;
+
+    _isGroup = e?.isGroup ?? false;
+    _groupNameCtrl = TextEditingController(text: e?.groupName ?? '');
+    _membersCtrl = TextEditingController(
+      text: (e != null && e.isGroup) ? e.members.join('\n') : '',
+    );
     _nameCtrl = TextEditingController(text: e?.fullName ?? '');
     _phoneCtrl = TextEditingController(text: e?.phone ?? '');
     _notesCtrl = TextEditingController(text: e?.notes ?? '');
-    _courseCtrl = TextEditingController(text: 'Piano Cơ Bản – Khóa 1');
-    _feeCtrl = TextEditingController(text: '2400000');
-    _reminderCtrl = TextEditingController(text: '${widget.defaultReminderDays}');
+    _slotCtrl = TextEditingController(text: e?.scheduleSlot ?? '');
+    _progressCtrl = TextEditingController(text: e?.progressNote ?? '');
+    _scheduleDays = Set<String>.from(e?.scheduleDays ?? const []);
+    _courseCtrl = TextEditingController(
+      text: currentCourse?.courseName ?? 'Piano Cơ Bản – Khóa 1',
+    );
+    _feeCtrl = TextEditingController(
+      text: currentCourse != null
+          ? currentCourse.tuitionFee.toInt().toString()
+          : '900000',
+    );
+    _reminderCtrl = TextEditingController(
+      text: '${currentCourse?.reminderDaysBefore ?? widget.defaultReminderDays}',
+    );
     final today = Student.dateOnly(DateTime.now());
-    _startDate = today;
-    _endDate = today.add(const Duration(days: 90));
+    _startDate = currentCourse?.startDate ?? today;
+    _endDate = currentCourse?.endDate ?? today.add(const Duration(days: 90));
+    _isPaid = currentCourse?.isPaid ?? true;
   }
 
   @override
   void dispose() {
+    _groupNameCtrl.dispose();
+    _membersCtrl.dispose();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _notesCtrl.dispose();
+    _slotCtrl.dispose();
+    _progressCtrl.dispose();
     _courseCtrl.dispose();
     _feeCtrl.dispose();
     _reminderCtrl.dispose();
@@ -56,30 +86,90 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    if (widget.existing != null) {
-      Navigator.pop(
-        context,
-        widget.existing!.copyWith(
-          fullName: _nameCtrl.text.trim(),
-          phone: _phoneCtrl.text.trim(),
-          notes: _notesCtrl.text.trim(),
-        ),
-      );
-      return;
+
+    List<String> members;
+    String fullName;
+    String groupName = '';
+
+    if (_isGroup) {
+      members = _membersCtrl.text
+          .split(RegExp(r'[\n,•]+'))
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (members.isEmpty) return;
+      fullName = members.join(' • ');
+      groupName = _groupNameCtrl.text.trim().isNotEmpty
+          ? _groupNameCtrl.text.trim()
+          : 'Nhóm gia đình (${members.length} HV)';
+    } else {
+      fullName = _nameCtrl.text.trim();
+      if (fullName.isEmpty) return;
+      members = [fullName];
     }
 
     final fee =
         double.tryParse(_feeCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
     final rem =
-        int.tryParse(_reminderCtrl.text.trim()) ?? widget.defaultReminderDays;
+        (int.tryParse(_reminderCtrl.text.trim()) ?? widget.defaultReminderDays)
+            .clamp(1, 30);
+
+    if (widget.existing != null) {
+      final existingCourses = List<CourseEnrollment>.from(widget.existing!.courses);
+      if (existingCourses.isNotEmpty) {
+        existingCourses[0] = existingCourses[0].copyWith(
+          courseName: _courseCtrl.text.trim(),
+          tuitionFee: fee,
+          startDate: _startDate,
+          endDate: _endDate,
+          reminderDaysBefore: rem,
+          isPaid: _isPaid,
+        );
+      } else {
+        existingCourses.add(
+          CourseEnrollment(
+            id: 'c_${DateTime.now().millisecondsSinceEpoch}',
+            courseName: _courseCtrl.text.trim(),
+            tuitionFee: fee,
+            startDate: _startDate,
+            endDate: _endDate,
+            reminderDaysBefore: rem,
+            isPaid: _isPaid,
+          ),
+        );
+      }
+      Navigator.pop(
+        context,
+        widget.existing!.copyWith(
+          fullName: fullName,
+          isGroup: _isGroup,
+          groupName: groupName,
+          members: members,
+          phone: _phoneCtrl.text.trim(),
+          notes: _notesCtrl.text.trim(),
+          scheduleDays: _scheduleDays.toList(),
+          scheduleSlot: _slotCtrl.text.trim(),
+          progressNote: _progressCtrl.text.trim(),
+          courses: existingCourses,
+        ),
+      );
+      return;
+    }
+
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     Navigator.pop(
       context,
       Student(
         id: 'hv_$nowMs',
-        fullName: _nameCtrl.text.trim(),
+        fullName: fullName,
+        isGroup: _isGroup,
+        groupName: groupName,
+        members: members,
         phone: _phoneCtrl.text.trim(),
         notes: _notesCtrl.text.trim(),
+        scheduleDays: _scheduleDays.toList(),
+        scheduleSlot: _slotCtrl.text.trim(),
+        progressNote: _progressCtrl.text.trim(),
         courses: [
           CourseEnrollment(
             id: 'c_$nowMs',
@@ -87,7 +177,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
             tuitionFee: fee,
             startDate: _startDate,
             endDate: _endDate,
-            reminderDaysBefore: rem.clamp(1, 30),
+            reminderDaysBefore: rem,
             isPaid: _isPaid,
           ),
         ],
@@ -115,22 +205,59 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                isNew ? 'Thêm học viên mới' : 'Cập nhật học viên',
+                isNew ? 'Thêm học viên mới' : 'Cập nhật học viên & học phí',
                 style: Theme.of(context)
                     .textTheme
                     .titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Họ và tên học viên *',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Nhập họ tên' : null,
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Học theo nhóm / Chung 1 gia đình'),
+                value: _isGroup,
+                onChanged: (v) {
+                  setState(() {
+                    _isGroup = v;
+                    if (_isGroup && _membersCtrl.text.trim().isEmpty && _nameCtrl.text.trim().isNotEmpty) {
+                      _membersCtrl.text = _nameCtrl.text.replaceAll(' • ', '\n');
+                    }
+                  });
+                },
               ),
+              if (_isGroup) ...[
+                TextFormField(
+                  controller: _groupNameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên nhóm / Gia đình',
+                    hintText: 'Ví dụ: Nhóm gia đình (3 HV)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _membersCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Các thành viên (mỗi dòng 1 em) *',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) => (_isGroup && (v == null || v.trim().isEmpty))
+                      ? 'Nhập ít nhất 1 thành viên'
+                      : null,
+                ),
+              ] else ...[
+                TextFormField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Họ và tên học viên *',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) => (!_isGroup && (v == null || v.trim().isEmpty))
+                      ? 'Nhập họ tên'
+                      : null,
+                ),
+              ],
               const SizedBox(height: 10),
               TextFormField(
                 controller: _phoneCtrl,
@@ -148,91 +275,127 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              if (isNew) ...[
-                const Divider(height: 24),
-                TextFormField(
-                  controller: _courseCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Tên khóa học đầu tiên *',
-                    border: OutlineInputBorder(),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _progressCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Tiến độ giáo trình / Bài đang học',
+                  hintText: 'Ví dụ: Methode Rose bài 18, Đệm Thánh ca',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text('Lịch học trong tuần:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                children: _allDays.map((d) => FilterChip(
+                  label: Text(d),
+                  selected: _scheduleDays.contains(d),
+                  onSelected: (sel) => setState(() {
+                    if (sel) { _scheduleDays.add(d); } else { _scheduleDays.remove(d); }
+                  }),
+                )).toList(),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _slotCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Ca học / Giờ học',
+                  hintText: 'Ví dụ: 18:00 - 19:00',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const Divider(height: 24),
+              Text(
+                isNew ? 'Thông tin khóa học đầu tiên' : 'Chỉnh sửa khóa học hiện tại & học phí',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _courseCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Tên khóa học *',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Nhập tên khóa học' : null,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      controller: _feeCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Học phí (VNĐ) *',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Nhập học phí' : null,
+                    ),
                   ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Nhập khóa học' : null,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: TextFormField(
-                        controller: _feeCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Học phí (VNĐ)',
-                          border: OutlineInputBorder(),
-                        ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _reminderCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Nhắc trước',
+                        border: OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _reminderCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Nhắc trước',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final p = await showDatePicker(
+                          context: context,
+                          initialDate: _startDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (p != null) setState(() => _startDate = p);
+                      },
+                      child: Text('BĐ: ${df.format(_startDate)}'),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          final p = await showDatePicker(
-                            context: context,
-                            initialDate: _startDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (p != null) setState(() => _startDate = p);
-                        },
-                        child: Text('BĐ: ${df.format(_startDate)}'),
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final p = await showDatePicker(
+                          context: context,
+                          initialDate: _endDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (p != null) setState(() => _endDate = p);
+                      },
+                      child: Text('KT: ${df.format(_endDate)}'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          final p = await showDatePicker(
-                            context: context,
-                            initialDate: _endDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (p != null) setState(() => _endDate = p);
-                        },
-                        child: Text('KT: ${df.format(_endDate)}'),
-                      ),
-                    ),
-                  ],
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Đã nộp học phí'),
-                  value: _isPaid,
-                  onChanged: (v) => setState(() => _isPaid = v ?? true),
-                ),
-              ],
-              const SizedBox(height: 12),
+                  ),
+                ],
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Đã nộp học phí'),
+                value: _isPaid,
+                onChanged: (v) => setState(() => _isPaid = v ?? true),
+              ),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _submit,
-                  child: const Text('Lưu'),
+                  child: const Text('Lưu thay đổi'),
                 ),
               ),
             ],

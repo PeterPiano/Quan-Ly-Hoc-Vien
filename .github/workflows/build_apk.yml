@@ -18,10 +18,12 @@ jobs:
         with:
           flutter-version: '3.24.5'
           channel: 'stable'
-      - name: Initialize Android platform files & configure Gradle
+      - name: Initialize Android platform files, icons & Gradle
         run: |
           flutter create . --platforms=android --org com.hungmusic --project-name hung_music_manager
           cp android_manifest_template/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r android_icons_template/mipmap-* android/app/src/main/res/
           python3 - << 'PY'
           import os, re
 
@@ -58,9 +60,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Build Release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/quan ly hoc vien.apk"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: hung-music-manager-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: quan-ly-hoc-vien-apk
+          path: build/app/outputs/flutter-apk/quan ly hoc vien.apk

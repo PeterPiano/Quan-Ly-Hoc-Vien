@@ -189,6 +189,38 @@ class InvoicePdfService {
                   ),
                 ],
               ),
+              pw.SizedBox(height: isA6 ? 6 : 10),
+              pw.Container(
+                padding: pw.EdgeInsets.all(isA6 ? 6 : 8),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.amber50,
+                  border: pw.Border.all(color: PdfColors.amber300, width: 0.8),
+                  borderRadius: pw.BorderRadius.circular(6),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      'LƯU Ý QUAN TRỌNG:',
+                      style: pw.TextStyle(
+                        font: fontBold,
+                        fontSize: baseSize - 1.5,
+                        color: PdfColors.amber900,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      '- Chính sách bảo lưu: Học viên nghỉ học từ 01 tháng trở lên vui lòng thông báo để được hỗ trợ bảo lưu khóa học (thời hạn bảo lưu tối đa 03 tháng).',
+                      style: pw.TextStyle(font: fontRegular, fontSize: baseSize - 2),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      '- Chính sách học bù: Đối với các buổi nghỉ, học viên chủ động sắp xếp lịch học bù phù hợp trong thời gian hiệu lực của khóa học.',
+                      style: pw.TextStyle(font: fontRegular, fontSize: baseSize - 2),
+                    ),
+                  ],
+                ),
+              ),
               pw.Spacer(),
               pw.Divider(borderStyle: pw.BorderStyle.dashed),
               pw.Row(

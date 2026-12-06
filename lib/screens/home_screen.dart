@@ -6,6 +6,7 @@ import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 import '../widgets/preserve_resume_dialogs.dart';
 import '../widgets/student_form_sheet.dart';
+import '../widgets/zalo_reminder_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -38,23 +39,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadData() async {
-    final settings = await _storage.loadSettings();
-    final students = await _storage.loadStudents();
-    final logs = await _storage.loadHolidayLogs();
-    await NotificationService.instance.syncAll(students, settings.centerName);
-    if (!mounted) return;
-    setState(() {
-      _settings = settings;
-      _students = students;
-      _holidayLogs = logs;
-      _loading = false;
-    });
+    try {
+      final settings = await _storage.loadSettings();
+      final students = await _storage.loadStudents();
+      final logs = await _storage.loadHolidayLogs();
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _students = students;
+        _holidayLogs = logs;
+        _loading = false;
+      });
+      // Đồng bộ thông báo ở nền sau khi giao diện đã hiện
+      NotificationService.instance
+          .syncAll(students, settings.centerName)
+          .catchError((_) {});
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
   }
 
   Future<void> _persistAll() async {
     await _storage.saveStudents(_students);
     await _storage.saveHolidayLogs(_holidayLogs);
-    await NotificationService.instance.syncAll(_students, _settings.centerName);
+    NotificationService.instance
+        .syncAll(_students, _settings.centerName)
+        .catchError((_) {});
   }
 
   Future<void> _addOrEditStudent([Student? existing]) async {
@@ -598,6 +609,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 icon: const Icon(Icons.print_outlined, size: 16),
                 label: const Text('In hóa đơn'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final updatedPhone = await showZaloReminderDialog(
+                    context: context,
+                    centerName: _settings.centerName,
+                    student: s,
+                    course: c,
+                  );
+                  if (updatedPhone != null && updatedPhone != s.phone) {
+                    setState(() {
+                      final idx = _students.indexWhere((x) => x.id == s.id);
+                      if (idx != -1) {
+                        _students[idx] = _students[idx].copyWith(phone: updatedPhone);
+                      }
+                    });
+                    await _persistAll();
+                  }
+                },
+                icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                label: const Text('Nhắn Zalo'),
               ),
               if (c.status == CourseStatus.active) ...[
                 OutlinedButton(

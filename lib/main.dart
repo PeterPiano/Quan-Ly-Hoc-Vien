@@ -4,8 +4,9 @@ import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService.instance.init();
   runApp(const MusicAcademyApp());
+  // Khởi tạo thông báo ở nền, không chặn màn hình chính
+  NotificationService.instance.init().catchError((_) {});
 }
 
 class MusicAcademyApp extends StatelessWidget {
@@ -14,7 +15,7 @@ class MusicAcademyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Hùng Music - Quản lý Học viên',
+      title: 'Hùng Music Academy - Quản lý Học viên',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

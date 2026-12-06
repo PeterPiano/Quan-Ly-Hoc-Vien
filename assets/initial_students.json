@@ -1,0 +1,1578 @@
+[
+  {
+    "id": "hv_1",
+    "stt": "1-2-3",
+    "fullName": "Tất Yến Phi • Tất Yến Khuê • Hải Miên",
+    "isGroup": true,
+    "groupName": "Nhóm gia đình (3 HV)",
+    "members": [
+      "Tất Yến Phi",
+      "Tất Yến Khuê",
+      "Hải Miên"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_1_2",
+        "courseName": "Piano + Đệm Thánh Ca – Khóa 2",
+        "tuitionFee": 2700000,
+        "startDate": "2026-12-01",
+        "endDate": "2027-03-01",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_1_1",
+        "courseName": "Piano + Đệm Thánh Ca – Khóa 1",
+        "tuitionFee": 2700000,
+        "startDate": "2026-09-01",
+        "endDate": "2026-12-01",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_2",
+    "stt": "4-5",
+    "fullName": "Trần Quang Minh • Trần Quang Anh",
+    "isGroup": true,
+    "groupName": "Nhóm gia đình (2 HV)",
+    "members": [
+      "Trần Quang Minh",
+      "Trần Quang Anh"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_2_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 1800000,
+        "startDate": "2026-10-26",
+        "endDate": "2027-01-26",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_2_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 1800000,
+        "startDate": "2026-07-26",
+        "endDate": "2026-10-26",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_3",
+    "stt": "6",
+    "fullName": "Đặng Ngọc Tiên",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Đặng Ngọc Tiên"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_3_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-01",
+        "endDate": "2027-03-01",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_3_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-09-01",
+        "endDate": "2026-12-01",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_4",
+    "stt": "7",
+    "fullName": "Nguyễn Viên Thiên Kim",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Viên Thiên Kim"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_4_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-11-08",
+        "endDate": "2027-02-08",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_4_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-08-08",
+        "endDate": "2026-11-08",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_5",
+    "stt": "8",
+    "fullName": "Nguyễn Đức Khôi",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Đức Khôi"
+    ],
+    "phone": "",
+    "notes": "Đóng theo tháng",
+    "courses": [
+      {
+        "id": "c_5_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 300000,
+        "startDate": "2026-08-01",
+        "endDate": "2027-02-01",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_5_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 300000,
+        "startDate": "2026-03-01",
+        "endDate": "2026-09-01",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_6",
+    "stt": "9",
+    "fullName": "Trần Thục Quyên",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Trần Thục Quyên"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_6_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 300000,
+        "startDate": "2026-08-24",
+        "endDate": "2026-11-24",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_6_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 300000,
+        "startDate": "2026-05-24",
+        "endDate": "2026-08-24",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_7",
+    "stt": "10-11",
+    "fullName": "Lê Ngọc Linh Đan • Lê Ngọc Linh Như",
+    "isGroup": true,
+    "groupName": "Nhóm gia đình (2 HV)",
+    "members": [
+      "Lê Ngọc Linh Đan",
+      "Lê Ngọc Linh Như"
+    ],
+    "phone": "",
+    "notes": "Đóng theo tháng",
+    "courses": [
+      {
+        "id": "c_7_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1800000,
+        "startDate": "2026-09-04",
+        "endDate": "2026-12-04",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_7_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1800000,
+        "startDate": "2026-06-04",
+        "endDate": "2026-09-04",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_8",
+    "stt": "12",
+    "fullName": "Lê Ngọc Nhã Uyên",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Lê Ngọc Nhã Uyên"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_8_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2026-10-01",
+        "endDate": "2027-01-01",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_8_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-07-01",
+        "endDate": "2026-10-01",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_9",
+    "stt": "13",
+    "fullName": "Đỗ Ngọc Minh Anh",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Đỗ Ngọc Minh Anh"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_9_1",
+        "courseName": "Organ",
+        "tuitionFee": 900000,
+        "startDate": "2026-06-10",
+        "endDate": "2026-09-10",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_10",
+    "stt": "14-15 16",
+    "fullName": "Nguyễn Trần Bảo Ngọc • Nguyễn Trần Hải Thuận • Nguyễn Trần Hải Thịnh",
+    "isGroup": true,
+    "groupName": "Nhóm gia đình (3 HV)",
+    "members": [
+      "Nguyễn Trần Bảo Ngọc",
+      "Nguyễn Trần Hải Thuận",
+      "Nguyễn Trần Hải Thịnh"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_10_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 2700000,
+        "startDate": "2026-12-17",
+        "endDate": "2027-03-17",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_10_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 2700000,
+        "startDate": "2026-09-17",
+        "endDate": "2026-12-17",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_11",
+    "stt": "17",
+    "fullName": "Nguyễn Trung Hiếu",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Trung Hiếu"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_11_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-09-01",
+        "endDate": "2026-12-01",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_11_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-06-01",
+        "endDate": "2026-09-01",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_12",
+    "stt": "18",
+    "fullName": "Nguyễn Cát Quỳnh Anh",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Cát Quỳnh Anh"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_12_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2026-11-13",
+        "endDate": "2027-02-13",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_12_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-08-13",
+        "endDate": "2026-11-13",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_13",
+    "stt": "19",
+    "fullName": "Đặng Quỳnh Châu",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Đặng Quỳnh Châu"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_13_1",
+        "courseName": "Organ",
+        "tuitionFee": 1200000,
+        "startDate": "2026-12-01",
+        "endDate": "2027-03-01",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_14",
+    "stt": "20",
+    "fullName": "Trần Văn Quân",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Trần Văn Quân"
+    ],
+    "phone": "",
+    "notes": "Đóng theo khóa",
+    "courses": [
+      {
+        "id": "c_14_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-10",
+        "endDate": "2027-03-10",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_14_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-09-10",
+        "endDate": "2026-12-10",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_15",
+    "stt": "21",
+    "fullName": "Gip Nhật Phát",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Gip Nhật Phát"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_15_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-16",
+        "endDate": "2027-03-16",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_15_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-09-16",
+        "endDate": "2026-12-16",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_16",
+    "stt": "22",
+    "fullName": "Nguyễn Tân An Khang",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Tân An Khang"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_16_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2027-01-18",
+        "endDate": "2027-04-18",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_16_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-10-18",
+        "endDate": "2027-01-18",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_17",
+    "stt": "23-24",
+    "fullName": "Trâm Anh • Đan Vy",
+    "isGroup": true,
+    "groupName": "Nhóm gia đình (2 HV)",
+    "members": [
+      "Trâm Anh",
+      "Đan Vy"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_17_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1800000,
+        "startDate": "2026-11-24",
+        "endDate": "2027-02-24",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_17_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1800000,
+        "startDate": "2026-08-24",
+        "endDate": "2026-11-24",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_18",
+    "stt": "25",
+    "fullName": "Nguyễn Vũ Gia Hân",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Vũ Gia Hân"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_18_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-11-23",
+        "endDate": "2027-02-23",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_18_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-08-23",
+        "endDate": "2026-11-23",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_19",
+    "stt": "26",
+    "fullName": "Vũ Ngọc Ân",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Vũ Ngọc Ân"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_19_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2027-01-02",
+        "endDate": "2027-04-02",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_19_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-10-02",
+        "endDate": "2027-01-02",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_20",
+    "stt": "27",
+    "fullName": "Mã Hoàng Tiểu My",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Mã Hoàng Tiểu My"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_20_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2027-01-08",
+        "endDate": "2027-04-08",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_20_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-10-08",
+        "endDate": "2027-01-08",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_21",
+    "stt": "28",
+    "fullName": "Đặng Ngọc Khánh Ngân",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Đặng Ngọc Khánh Ngân"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_21_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-17",
+        "endDate": "2027-12-17",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_21_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-09-17",
+        "endDate": "2026-12-17",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_22",
+    "stt": "29",
+    "fullName": "Nguyễn Hoàng Phúc Khang",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Hoàng Phúc Khang"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_22_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-16",
+        "endDate": "2027-03-16",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_22_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-09-16",
+        "endDate": "2026-12-16",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_23",
+    "stt": "30",
+    "fullName": "Ngô Thảo Vân",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Ngô Thảo Vân"
+    ],
+    "phone": "",
+    "notes": "1 buổi",
+    "courses": [
+      {
+        "id": "c_23_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 600000,
+        "startDate": "2027-01-19",
+        "endDate": "2027-04-19",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_23_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 600000,
+        "startDate": "2026-10-19",
+        "endDate": "2027-01-19",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_24",
+    "stt": "31",
+    "fullName": "Phan Linh Đinh Đan",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Phan Linh Đinh Đan"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_24_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 600000,
+        "startDate": "2026-12-09",
+        "endDate": "2027-03-09",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_24_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 600000,
+        "startDate": "2026-09-09",
+        "endDate": "2026-12-09",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_25",
+    "stt": "32",
+    "fullName": "Phạm Minh Khôi",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Phạm Minh Khôi"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_25_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2026-12-14",
+        "endDate": "2027-03-14",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_25_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-09-14",
+        "endDate": "2026-12-14",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_26",
+    "stt": "33",
+    "fullName": "Nguyễn Dương An Nhiên",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Dương An Nhiên"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_26_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2027-01-13",
+        "endDate": "2027-04-13",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_26_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-10-13",
+        "endDate": "2027-01-13",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_27",
+    "stt": "34",
+    "fullName": "Trần Thị Trúc Vy",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Trần Thị Trúc Vy"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_27_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2027-01-04",
+        "endDate": "2027-04-04",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_27_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-10-04",
+        "endDate": "2027-01-04",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_28",
+    "stt": "35",
+    "fullName": "Trần Lê Bảo Ngọc",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Trần Lê Bảo Ngọc"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_28_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2026-12-06",
+        "endDate": "2027-03-06",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_28_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-09-06",
+        "endDate": "2026-12-06",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_29",
+    "stt": "36",
+    "fullName": "Lê Khánh Vy",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Lê Khánh Vy"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_29_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2027-01-08",
+        "endDate": "2027-04-08",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_29_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-10-08",
+        "endDate": "2027-01-08",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_30",
+    "stt": "37",
+    "fullName": "Đỗ Anh Tài",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Đỗ Anh Tài"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_30_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2026-12-21",
+        "endDate": "2027-03-21",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_30_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-09-27",
+        "endDate": "2026-12-21",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_31",
+    "stt": "38",
+    "fullName": "Nguyễn Ngọc Quỳnh Trâm",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Nguyễn Ngọc Quỳnh Trâm"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_31_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2027-01-01",
+        "endDate": "2027-04-01",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_31_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-10-01",
+        "endDate": "2027-01-01",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_32",
+    "stt": "39",
+    "fullName": "Thồng Gia Linh",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Thồng Gia Linh"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_32_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2027-01-10",
+        "endDate": "2027-04-10",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_32_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-10-10",
+        "endDate": "2027-01-10",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_33",
+    "stt": "40",
+    "fullName": "Trần Phước Tiến",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Trần Phước Tiến"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_33_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2027-01-03",
+        "endDate": "2027-04-03",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_33_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-10-03",
+        "endDate": "2027-01-03",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_34",
+    "stt": "41 -42",
+    "fullName": "Nguyễn Thị Thùy Nhung • Nguyễn Thị Hà My",
+    "isGroup": true,
+    "groupName": "Nhóm gia đình (2 HV)",
+    "members": [
+      "Nguyễn Thị Thùy Nhung",
+      "Nguyễn Thị Hà My"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_34_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 1800000,
+        "startDate": "2026-08-19",
+        "endDate": "2026-12-19",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_34_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 1800000,
+        "startDate": "2026-05-19",
+        "endDate": "2026-08-19",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_35",
+    "stt": "43",
+    "fullName": "Lê Đình Tuấn",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Lê Đình Tuấn"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_35_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-07",
+        "endDate": "2027-03-07",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_35_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-08-07",
+        "endDate": "2026-12-07",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_36",
+    "stt": "44",
+    "fullName": "Trần Thị Ngọc Thùy",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Trần Thị Ngọc Thùy"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_36_2",
+        "courseName": "Organ – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-03",
+        "endDate": "2027-03-03",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_36_1",
+        "courseName": "Organ – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-08-03",
+        "endDate": "2026-12-03",
+        "reminderDaysBefore": 5,
+        "status": "completed",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_37",
+    "stt": "45",
+    "fullName": "Cao Nguyễn Khánh My",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Cao Nguyễn Khánh My"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_37_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 900000,
+        "startDate": "2026-12-21",
+        "endDate": "2027-03-21",
+        "reminderDaysBefore": 5,
+        "status": "upcoming",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_37_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 900000,
+        "startDate": "2026-09-21",
+        "endDate": "2026-12-21",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  },
+  {
+    "id": "hv_38",
+    "stt": "46",
+    "fullName": "Lê Xuân Quyển",
+    "isGroup": false,
+    "groupName": "",
+    "members": [
+      "Lê Xuân Quyển"
+    ],
+    "phone": "",
+    "notes": "",
+    "courses": [
+      {
+        "id": "c_38_2",
+        "courseName": "Piano – Khóa 2",
+        "tuitionFee": 1200000,
+        "startDate": "2026-12-06",
+        "endDate": "2027-03-06",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": false,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      },
+      {
+        "id": "c_38_1",
+        "courseName": "Piano – Khóa 1",
+        "tuitionFee": 1200000,
+        "startDate": "2026-09-06",
+        "endDate": "2026-12-06",
+        "reminderDaysBefore": 5,
+        "status": "active",
+        "isPaid": true,
+        "pauseDate": null,
+        "preservedDays": 0,
+        "pauseReason": "",
+        "holidayBonusDays": 0
+      }
+    ]
+  }
+]

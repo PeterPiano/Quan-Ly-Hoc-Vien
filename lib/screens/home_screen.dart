@@ -1422,7 +1422,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     spacing: 8,
                     children: [
                       FilledButton.tonalIcon(
-                        onPressed: _pushToGoogle,
+                        onPressed: () => _pushToGoogle(),
                         icon: const Icon(Icons.cloud_upload, size: 16),
                         label: const Text('Đẩy lên Google'),
                       ),

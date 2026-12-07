@@ -154,7 +154,6 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         widget.existing!.copyWith(
           fullName: fullName,
           isGroup: _isGroup,
-        gender: _gender,
           gender: _gender,
           groupName: groupName,
           members: members,

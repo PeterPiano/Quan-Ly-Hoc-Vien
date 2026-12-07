@@ -1,12 +1,11 @@
 /**
- * HÙNG MUSIC ACADEMY - ĐỒNG BỘ 2 CHIỀU AN TOÀN (V3)
- * Tính năng mới:
- * - Chống ghi đè dữ liệu giữa Web và Android bằng kiểm tra phiên bản (syncVersion).
- * - Hỗ trợ kiểm tra kết nối thực tế (action=ping).
- * - Tự động ghi 2 bảng dễ đọc trên Google Sheets: DanhSachHocVien và LichSuGiaoDich.
+ * HÙNG MUSIC ACADEMY - ĐỒNG BỘ 2 CHIỀU AN TOÀN (V3.1)
+ * - Tự động chia nhỏ JSON sang nhiều ô (A1, A2...) để không bao giờ bị giới hạn 50.000 ký tự của Google Sheets.
+ * - Chống ghi đè giữa Web và Android (syncVersion).
+ * - Tự động tạo bảng DanhSachHocVien và LichSuGiaoDich.
  */
 
-const SECRET_KEY = 'THAY_MA_BAO_MAT_CUA_BAN_TAI_DAY'; // Đổi thành mã bí mật riêng của bạn (ví dụ: HM@2026!)
+const SECRET_KEY = '123456'; // Đổi thành mã bí mật riêng của bạn
 const STATE_SHEET = '_APP_STATE';
 const VIEW_SHEET = 'DanhSachHocVien';
 const TX_SHEET = 'LichSuGiaoDich';
@@ -28,6 +27,33 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function readChunkedState(sh) {
+  const count = Number(sh.getRange('D1').getValue()) || 1;
+  const values = sh.getRange(1, 1, count, 1).getValues();
+  const raw = values.map(function(r) { return String(r[0] || ''); }).join('');
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeChunkedState(sh, stateObj, nowIso, nextVersion) {
+  const str = JSON.stringify(stateObj);
+  const chunkSize = 40000;
+  const chunks = [];
+  for (let i = 0; i < str.length; i += chunkSize) {
+    chunks.push([str.slice(i, i + chunkSize)]);
+  }
+  if (!chunks.length) chunks.push(['']);
+  sh.getRange(1, 1, Math.max(chunks.length, 10), 1).clearContent();
+  sh.getRange(1, 1, chunks.length, 1).setValues(chunks);
+  sh.getRange('B1').setValue(nowIso);
+  sh.getRange('C1').setValue(nextVersion);
+  sh.getRange('D1').setValue(chunks.length);
+}
+
 function doGet(e) {
   try {
     const params = (e && e.parameter) ? e.parameter : {};
@@ -45,9 +71,8 @@ function doGet(e) {
     }
 
     if (!sh) return jsonResponse({ ok: true, syncVersion: 0, state: null });
-    const raw = sh.getRange('A1').getValue();
-    if (!raw) return jsonResponse({ ok: true, syncVersion: 0, state: null });
-    const state = JSON.parse(raw);
+    const state = readChunkedState(sh);
+    if (!state) return jsonResponse({ ok: true, syncVersion: remoteVersion, state: null });
     state.syncVersion = remoteVersion;
     return jsonResponse({ ok: true, syncVersion: remoteVersion, updatedAt: remoteUpdatedAt, state: state });
   } catch (err) {
@@ -71,15 +96,12 @@ function doPost(e) {
     const baseVersion = Number(body.baseVersion || 0);
     const force = body.force === true;
 
-    // Chống ghi đè dữ liệu giữa Web và Android
     if (!force && remoteVersion > 0 && baseVersion < remoteVersion) {
-      const existingRaw = stateSh.getRange('A1').getValue();
       return jsonResponse({
         ok: false,
         conflict: true,
         error: 'Dữ liệu trên Google đã có phiên bản mới hơn (v' + remoteVersion + '). Hãy tải bản mới nhất về trước để tránh ghi đè!',
-        remoteVersion: remoteVersion,
-        remoteState: existingRaw ? JSON.parse(existingRaw) : null
+        remoteVersion: remoteVersion
       });
     }
 
@@ -87,20 +109,15 @@ function doPost(e) {
     const nowIso = new Date().toISOString();
     state.syncVersion = nextVersion;
     state.updatedAt = nowIso;
-    // Không lưu mã bảo mật vào sheet JSON
-    if (state.settings) {
-      delete state.settings.googleSyncKey;
-    }
+    if (state.settings) delete state.settings.googleSyncKey;
 
-    stateSh.getRange('A1').setValue(JSON.stringify(state));
-    stateSh.getRange('B1').setValue(nowIso);
-    stateSh.getRange('C1').setValue(nextVersion);
+    writeChunkedState(stateSh, state, nowIso, nextVersion);
 
     // 1. Bảng DanhSachHocVien
     const viewSh = getOrCreateSheet(ss, VIEW_SHEET);
     viewSh.clearContents();
     const rows = [[
-      'Họ và tên', 'Giới tính', 'Nhóm gia đình', 'Số HV', 'Khóa học',
+      'Họ và tên', 'Giới tính', 'Ngày sinh', 'Nhóm gia đình', 'Số HV', 'Khóa học',
       'Bắt đầu', 'Kết thúc', 'Học phí thực (VNĐ)', 'Giảm (%)', 'Tình trạng',
       'Số điện thoại', 'Lịch học', 'Tiến độ giáo trình', 'Ghi chú'
     ]];
@@ -113,6 +130,7 @@ function doPost(e) {
         rows.push([
           s.fullName || '',
           genderLabel,
+          s.birthDate ? fmtVN(s.birthDate) : '',
           s.isGroup ? (s.groupName || 'Nhóm') : 'Cá nhân',
           hc,
           c.courseName || '',

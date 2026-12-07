@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/student.dart';
@@ -839,20 +840,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildAvatar(Student s) {
+    if (s.avatarData.isNotEmpty) {
+      try {
+        final b64 = s.avatarData.contains(',')
+            ? s.avatarData.split(',').last
+            : s.avatarData;
+        return CircleAvatar(
+          radius: 19,
+          backgroundImage: MemoryImage(base64Decode(b64)),
+        );
+      } catch (_) {}
+    }
     if (s.isGroup) {
       return CircleAvatar(
-        radius: 18,
+        radius: 19,
         backgroundColor: Colors.purple.shade100,
-        child: Icon(Icons.groups, size: 20, color: Colors.purple.shade800),
+        child: Icon(Icons.groups, size: 22, color: Colors.purple.shade800),
       );
     }
     final isMale = s.gender == 'male';
     return CircleAvatar(
-      radius: 18,
+      radius: 19,
       backgroundColor: isMale ? Colors.blue.shade100 : Colors.pink.shade100,
       child: Icon(
-        isMale ? Icons.face : Icons.face_3,
-        size: 20,
+        isMale ? Icons.boy : Icons.girl,
+        size: 24,
         color: isMale ? Colors.blue.shade800 : Colors.pink.shade700,
       ),
     );
@@ -1133,7 +1145,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                _buildStars(s.starRating),
+                                Row(
+                                  children: [
+                                    _buildStars(s.starRating),
+                                    if (s.birthDate.isNotEmpty) ...[
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Sinh: ${s.birthDate.split('-').reversed.join('/')}',
+                                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ],
                             ),
                           ),

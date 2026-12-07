@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/student.dart';
@@ -20,6 +24,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late bool _isGroup;
   late String _gender;
+  late String _birthDate;
+  late String _avatarData;
   late final TextEditingController _groupNameCtrl;
   late final TextEditingController _membersCtrl;
   late final TextEditingController _nameCtrl;
@@ -47,6 +53,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
 
     _isGroup = e?.isGroup ?? false;
     _gender = e?.gender ?? 'female';
+    _birthDate = e?.birthDate ?? '';
+    _avatarData = e?.avatarData ?? '';
     _groupNameCtrl = TextEditingController(text: e?.groupName ?? '');
     _membersCtrl = TextEditingController(
       text: (e != null && e.isGroup) ? e.members.join('\n') : '',
@@ -74,6 +82,40 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _isPaid = currentCourse?.isPaid ?? true;
     _discountPercent = currentCourse?.discountPercent ?? 0;
     _isExempt = currentCourse?.isExempt ?? false;
+  }
+
+  Uint8List? _decodeAvatar(String raw) {
+    if (raw.isEmpty) return null;
+    try {
+      final b64 = raw.contains(',') ? raw.split(',').last : raw;
+      return base64Decode(b64);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _pickAvatar() async {
+    try {
+      final res = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+      if (res == null || res.files.isEmpty) return;
+      final bytes = res.files.first.bytes;
+      if (bytes == null) return;
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 160);
+      final frame = await codec.getNextFrame();
+      final byteData = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final b64 = base64Encode(byteData.buffer.asUint8List());
+      setState(() => _avatarData = 'data:image/png;base64,$b64');
+    } catch (_) {}
+  }
+
+  String _fmtBirthVN(String iso) {
+    if (iso.isEmpty) return 'Chọn ngày sinh (không bắt buộc)';
+    final p = iso.split('-');
+    return p.length == 3 ? '${p[2]}/${p[1]}/${p[0]}' : iso;
   }
 
   @override
@@ -155,6 +197,10 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           fullName: fullName,
           isGroup: _isGroup,
           gender: _gender,
+        birthDate: _birthDate,
+        avatarData: _avatarData,
+          birthDate: _birthDate,
+          avatarData: _avatarData,
           groupName: groupName,
           members: members,
           phone: _phoneCtrl.text.trim(),
@@ -176,6 +222,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         fullName: fullName,
         isGroup: _isGroup,
         gender: _gender,
+        birthDate: _birthDate,
+        avatarData: _avatarData,
         groupName: groupName,
         members: members,
         phone: _phoneCtrl.text.trim(),
@@ -293,6 +341,70 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                       : null,
                 ),
               ],
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Builder(builder: (_) {
+                    final imgBytes = _decodeAvatar(_avatarData);
+                    if (imgBytes != null) {
+                      return CircleAvatar(
+                        radius: 24,
+                        backgroundImage: MemoryImage(imgBytes),
+                      );
+                    }
+                    final isMale = _gender == 'male';
+                    return CircleAvatar(
+                      radius: 24,
+                      backgroundColor: _isGroup
+                          ? Colors.purple.shade100
+                          : (isMale ? Colors.blue.shade100 : Colors.pink.shade100),
+                      child: Icon(
+                        _isGroup ? Icons.groups : (isMale ? Icons.boy : Icons.girl),
+                        size: 28,
+                        color: _isGroup
+                            ? Colors.purple.shade800
+                            : (isMale ? Colors.blue.shade800 : Colors.pink.shade700),
+                      ),
+                    );
+                  }),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickAvatar,
+                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                      label: Text(_avatarData.isEmpty ? 'Chọn ảnh Avatar' : 'Đổi ảnh Avatar'),
+                    ),
+                  ),
+                  if (_avatarData.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Xóa ảnh',
+                      onPressed: () => setState(() => _avatarData = ''),
+                      icon: const Icon(Icons.close, color: Colors.red),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final initial = _birthDate.isNotEmpty
+                      ? (DateTime.tryParse(_birthDate) ?? DateTime(2015, 1, 1))
+                      : DateTime(2015, 1, 1);
+                  final p = await showDatePicker(
+                    context: context,
+                    initialDate: initial,
+                    firstDate: DateTime(1950),
+                    lastDate: DateTime.now(),
+                  );
+                  if (p != null) {
+                    setState(() {
+                      _birthDate =
+                          '${p.year}-${p.month.toString().padLeft(2, '0')}-${p.day.toString().padLeft(2, '0')}';
+                    });
+                  }
+                },
+                icon: const Icon(Icons.cake_outlined, size: 18),
+                label: Text('Ngày sinh: ${_fmtBirthVN(_birthDate)}'),
+              ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _phoneCtrl,

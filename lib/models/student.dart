@@ -296,6 +296,8 @@ class Student {
   final String phone;
   final String parentTitle;
   final String gender; // 'male' | 'female'
+  final String birthDate; // YYYY-MM-DD
+  final String avatarData; // base64 or data URI
   final String notes;
   final List<String> scheduleDays; // e.g. ['T3', 'T5']
   final String scheduleSlot; // e.g. '18:00'
@@ -312,6 +314,8 @@ class Student {
     this.phone = '',
     this.parentTitle = 'chị',
     this.gender = 'female',
+    this.birthDate = '',
+    this.avatarData = '',
     this.notes = '',
     List<String>? scheduleDays,
     this.scheduleSlot = '',
@@ -374,6 +378,8 @@ class Student {
     String? phone,
     String? parentTitle,
     String? gender,
+    String? birthDate,
+    String? avatarData,
     String? notes,
     List<String>? scheduleDays,
     String? scheduleSlot,
@@ -390,6 +396,8 @@ class Student {
       phone: phone ?? this.phone,
       parentTitle: parentTitle ?? this.parentTitle,
       gender: gender ?? this.gender,
+      birthDate: birthDate ?? this.birthDate,
+      avatarData: avatarData ?? this.avatarData,
       notes: notes ?? this.notes,
       scheduleDays: scheduleDays ?? this.scheduleDays,
       scheduleSlot: scheduleSlot ?? this.scheduleSlot,
@@ -408,6 +416,8 @@ class Student {
         'phone': phone,
         'parentTitle': parentTitle,
         'gender': gender,
+        'birthDate': birthDate,
+        'avatarData': avatarData,
         'notes': notes,
         'scheduleDays': scheduleDays,
         'scheduleSlot': scheduleSlot,
@@ -427,6 +437,8 @@ class Student {
         phone: (map['phone'] as String?) ?? '',
         parentTitle: (map['parentTitle'] as String?) ?? 'chị',
         gender: (map['gender'] as String?) ?? 'female',
+        birthDate: (map['birthDate'] as String?) ?? '',
+        avatarData: (map['avatarData'] as String?) ?? '',
         notes: (map['notes'] as String?) ?? '',
         scheduleDays: map['scheduleDays'] != null
             ? List<String>.from(map['scheduleDays'] as List<dynamic>)

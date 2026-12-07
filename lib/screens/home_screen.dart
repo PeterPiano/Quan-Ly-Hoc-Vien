@@ -1228,17 +1228,20 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               OutlinedButton.icon(
                 onPressed: () async {
-                  final updatedPhone = await showZaloReminderDialog(
+                  final res = await showZaloReminderDialog(
                     context: context,
                     settings: _settings,
                     student: s,
                     course: c,
                   );
-                  if (updatedPhone != null && updatedPhone != s.phone) {
+                  if (res != null && (res.phone != s.phone || res.parentTitle != s.parentTitle)) {
                     setState(() {
                       final idx = _students.indexWhere((x) => x.id == s.id);
                       if (idx != -1) {
-                        _students[idx] = _students[idx].copyWith(phone: updatedPhone);
+                        _students[idx] = _students[idx].copyWith(
+                          phone: res.phone,
+                          parentTitle: res.parentTitle,
+                        );
                       }
                     });
                     await _persistAll();

@@ -253,6 +253,7 @@ class Student {
   final String groupName;
   final List<String> members;
   final String phone;
+  final String parentTitle;
   final String notes;
   final List<String> scheduleDays; // e.g. ['T3', 'T5']
   final String scheduleSlot; // e.g. '18:00'
@@ -267,6 +268,7 @@ class Student {
     this.groupName = '',
     List<String>? members,
     this.phone = '',
+    this.parentTitle = 'chị',
     this.notes = '',
     List<String>? scheduleDays,
     this.scheduleSlot = '',
@@ -327,6 +329,7 @@ class Student {
     String? groupName,
     List<String>? members,
     String? phone,
+    String? parentTitle,
     String? notes,
     List<String>? scheduleDays,
     String? scheduleSlot,
@@ -341,6 +344,7 @@ class Student {
       groupName: groupName ?? this.groupName,
       members: members ?? this.members,
       phone: phone ?? this.phone,
+      parentTitle: parentTitle ?? this.parentTitle,
       notes: notes ?? this.notes,
       scheduleDays: scheduleDays ?? this.scheduleDays,
       scheduleSlot: scheduleSlot ?? this.scheduleSlot,
@@ -357,6 +361,7 @@ class Student {
         'groupName': groupName,
         'members': members,
         'phone': phone,
+        'parentTitle': parentTitle,
         'notes': notes,
         'scheduleDays': scheduleDays,
         'scheduleSlot': scheduleSlot,
@@ -374,6 +379,7 @@ class Student {
             ? List<String>.from(map['members'] as List<dynamic>)
             : [map['fullName'] as String],
         phone: (map['phone'] as String?) ?? '',
+        parentTitle: (map['parentTitle'] as String?) ?? 'chị',
         notes: (map['notes'] as String?) ?? '',
         scheduleDays: map['scheduleDays'] != null
             ? List<String>.from(map['scheduleDays'] as List<dynamic>)

@@ -18,10 +18,10 @@ class AppSettings {
     this.centerName = 'Hùng Music Academy',
     this.centerSubtitle = 'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
     this.defaultReminderDays = 5,
-    this.bankCode = 'MB',
-    this.bankAccount = '',
+    this.bankCode = 'VCB',
+    this.bankAccount = '0501000016482',
     this.bankOwner = 'HUNG MUSIC ACADEMY',
-    this.googleSyncUrl = '',
+    this.googleSyncUrl = 'https://script.google.com/macros/s/AKfycbytMFU6PTbRZNzVjyFJCf39U4yNReZaYuv7UNL-bsZ_NCaWWgT7F4-hyPOoF1FQc_XP/exec',
     this.googleSyncKey = 'hungmusic2026',
     this.paymentPin = '1234',
   });
@@ -70,10 +70,10 @@ class AppSettings {
         centerSubtitle: (map['centerSubtitle'] as String?) ??
             'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
         defaultReminderDays: (map['defaultReminderDays'] as int?) ?? 5,
-        bankCode: (map['bankCode'] as String?) ?? 'MB',
-        bankAccount: (map['bankAccount'] as String?) ?? '',
+        bankCode: (map['bankCode'] as String?) ?? 'VCB',
+        bankAccount: (map['bankAccount'] as String?) ?? '0501000016482',
         bankOwner: (map['bankOwner'] as String?) ?? 'HUNG MUSIC ACADEMY',
-        googleSyncUrl: (map['googleSyncUrl'] as String?) ?? '',
+        googleSyncUrl: (map['googleSyncUrl'] as String?) ?? 'https://script.google.com/macros/s/AKfycbytMFU6PTbRZNzVjyFJCf39U4yNReZaYuv7UNL-bsZ_NCaWWgT7F4-hyPOoF1FQc_XP/exec',
         googleSyncKey: (map['googleSyncKey'] as String?) ?? 'hungmusic2026',
         paymentPin: (map['paymentPin'] as String?) ?? '1234',
       );

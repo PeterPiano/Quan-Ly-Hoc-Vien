@@ -24,6 +24,9 @@ class _HomeScreenState extends State<HomeScreen> {
   AppSettings _settings = const AppSettings();
   List<Student> _students = [];
   List<HolidayLog> _holidayLogs = [];
+  List<PaymentTransaction> _paymentHistory = [];
+  int _syncVersion = 0;
+  String _syncStatus = 'disconnected'; // disconnected | connected | error
   int _tabIndex = 0;
   String _searchQuery = '';
   String _statusFilter = 'all';
@@ -55,18 +58,22 @@ class _HomeScreenState extends State<HomeScreen> {
       final settings = await _storage.loadSettings();
       final students = await _storage.loadStudents();
       final logs = await _storage.loadHolidayLogs();
+      final history = await _storage.loadPaymentHistory();
+      final ver = await _storage.loadSyncVersion();
       if (!mounted) return;
       setState(() {
         _settings = settings;
         _students = students;
         _holidayLogs = logs;
+        _paymentHistory = history;
+        _syncVersion = ver;
         _loading = false;
       });
       NotificationService.instance
           .syncAll(students, settings.centerName)
           .catchError((_) {});
       if (settings.hasGoogleSync) {
-        _pullFromGoogle(silent: true);
+        _verifyAndPullGoogle(silent: true);
       }
     } catch (_) {
       if (!mounted) return;
@@ -74,47 +81,98 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _persistAll() async {
+  Future<void> _persistAll({bool pushCloud = true}) async {
     await _storage.saveStudents(_students);
     await _storage.saveHolidayLogs(_holidayLogs);
+    await _storage.savePaymentHistory(_paymentHistory);
     NotificationService.instance
         .syncAll(_students, _settings.centerName)
         .catchError((_) {});
-    if (_settings.hasGoogleSync) {
-      GoogleSyncService.pushToGoogle(
-        settings: _settings,
-        students: _students,
-        holidayLogs: _holidayLogs,
-      ).catchError((_) => GoogleSyncResult(ok: false, message: ''));
+    if (pushCloud && _settings.hasGoogleSync) {
+      await _pushToGoogle(silent: true);
     }
   }
 
-  Future<void> _pushToGoogle() async {
-    _snack('Đang đẩy dữ liệu lên Google...');
+  Future<void> _verifyAndPullGoogle({bool silent = false}) async {
+    final ping = await GoogleSyncService.pingGoogle(_settings);
+    if (!mounted) return;
+    setState(() => _syncStatus = ping.ok ? 'connected' : 'error');
+    if (ping.ok && ping.syncVersion > _syncVersion) {
+      await _pullFromGoogle(silent: silent);
+    }
+  }
+
+  Future<void> _pushToGoogle({bool silent = false, bool force = false}) async {
+    if (!silent) _snack('Đang đẩy dữ liệu lên Google...');
     final res = await GoogleSyncService.pushToGoogle(
       settings: _settings,
       students: _students,
       holidayLogs: _holidayLogs,
+      paymentHistory: _paymentHistory,
+      baseVersion: _syncVersion,
+      force: force,
     );
-    _snack(res.message);
+    if (!mounted) return;
+    if (res.ok) {
+      setState(() {
+        _syncVersion = res.syncVersion;
+        _syncStatus = 'connected';
+      });
+      await _storage.saveSyncVersion(_syncVersion);
+      if (!silent) _snack(res.message);
+    } else if (res.conflict) {
+      setState(() => _syncStatus = 'connected');
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Phát hiện bản mới hơn trên Google'),
+          content: Text(res.message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'pull'),
+              child: const Text('Tải bản mới từ Google'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx, 'force'),
+              child: const Text('Ghi đè lên Google'),
+            ),
+          ],
+        ),
+      );
+      if (action == 'pull') {
+        await _pullFromGoogle();
+      } else if (action == 'force') {
+        await _pushToGoogle(silent: false, force: true);
+      }
+    } else {
+      setState(() => _syncStatus = 'error');
+      if (!silent) _snack(res.message);
+    }
   }
 
   Future<void> _pullFromGoogle({bool silent = false}) async {
     if (!silent) _snack('Đang tải dữ liệu từ Google...');
     final res = await GoogleSyncService.pullFromGoogle(settings: _settings);
+    if (!mounted) return;
     if (res.ok && res.students != null) {
-      if (!mounted) return;
       setState(() {
         if (res.settings != null) _settings = res.settings!;
         _students = res.students!;
         if (res.holidayLogs != null) _holidayLogs = res.holidayLogs!;
+        if (res.paymentHistory != null) _paymentHistory = res.paymentHistory!;
+        _syncVersion = res.syncVersion;
+        _syncStatus = 'connected';
       });
       await _storage.saveSettings(_settings);
       await _storage.saveStudents(_students);
       await _storage.saveHolidayLogs(_holidayLogs);
+      await _storage.savePaymentHistory(_paymentHistory);
+      await _storage.saveSyncVersion(_syncVersion);
       if (!silent) _snack(res.message);
-    } else if (!silent) {
-      _snack(res.message);
+    } else {
+      setState(() => _syncStatus = res.ok ? 'connected' : 'error');
+      if (!silent) _snack(res.message);
     }
   }
 
@@ -214,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final idx = _students.indexWhere((s) => s.id == student.id);
       if (idx == -1) return;
       final list = List<AttendanceRecord>.from(_students[idx].attendance);
-      list.removeWhere((a) => a.date == todayStr && a.status == status);
+      list.removeWhere((a) => a.date == todayStr);
       list.insert(0, AttendanceRecord(date: todayStr, status: status));
       _students[idx] = _students[idx].copyWith(attendance: list);
     });
@@ -329,8 +387,21 @@ class _HomeScreenState extends State<HomeScreen> {
       final list = List<CourseEnrollment>.from(_students[sIdx].courses);
       final cIdx = list.indexWhere((c) => c.id == course.id);
       if (cIdx != -1) {
-        list[cIdx] = list[cIdx].copyWith(isPaid: !list[cIdx].isPaid);
+        final nowPaid = !list[cIdx].isPaid;
+        list[cIdx] = list[cIdx].copyWith(isPaid: nowPaid);
         _students[sIdx] = _students[sIdx].copyWith(courses: list);
+        _paymentHistory.insert(
+          0,
+          PaymentTransaction(
+            id: 'tx_${DateTime.now().millisecondsSinceEpoch}',
+            date: DateTime.now().toIso8601String(),
+            studentName: student.fullName,
+            courseName: course.courseName,
+            amount: course.finalFee,
+            type: nowPaid ? 'paid' : 'refund',
+            note: nowPaid ? 'Xác nhận thu học phí' : 'Chuyển lại chưa nộp',
+          ),
+        );
       }
     });
     await _persistAll();
@@ -578,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: _settings.hasGoogleSync ? () => _pullFromGoogle() : _editGoogleSyncDialog,
             icon: Icon(
               Icons.cloud_sync_outlined,
-              color: _settings.hasGoogleSync ? Colors.green : null,
+              color: _syncStatus == 'connected' ? Colors.green : (_syncStatus == 'error' ? Colors.red : null),
             ),
           ),
           IconButton(
@@ -764,6 +835,26 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 8),
         ...reminderList.take(8).map((e) => _buildCourseCard(e.$1, e.$2)),
       ],
+    );
+  }
+
+  Widget _buildAvatar(Student s) {
+    if (s.isGroup) {
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: Colors.purple.shade100,
+        child: Icon(Icons.groups, size: 20, color: Colors.purple.shade800),
+      );
+    }
+    final isMale = s.gender == 'male';
+    return CircleAvatar(
+      radius: 18,
+      backgroundColor: isMale ? Colors.blue.shade100 : Colors.pink.shade100,
+      child: Icon(
+        isMale ? Icons.face : Icons.face_3,
+        size: 20,
+        color: isMale ? Colors.blue.shade800 : Colors.pink.shade700,
+      ),
     );
   }
 
@@ -1028,6 +1119,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Row(
                         children: [
+                          _buildAvatar(s),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1315,9 +1408,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    _settings.hasGoogleSync
-                        ? 'Đang bật tự động đồng bộ lên Google'
-                        : 'Chưa kết nối URL Google Apps Script (bấm để cài đặt)',
+                    _syncStatus == 'connected'
+                        ? 'Đã kết nối thực tế (v$_syncVersion)'
+                        : _syncStatus == 'error'
+                            ? 'Lỗi kết nối / Sai mã bảo mật (bấm kiểm tra lại)'
+                            : 'Chưa kết nối Google Sheets (bấm để nhập URL & Mã)',
                   ),
                   trailing: const Icon(Icons.settings),
                   onTap: _editGoogleSyncDialog,
@@ -1405,6 +1500,28 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         ),
+        const SizedBox(height: 12),
+        Text(
+          'Lịch sử giao dịch học phí (${_paymentHistory.length})',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        if (_paymentHistory.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: Text('Chưa có giao dịch thu học phí nào.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          )
+        else
+          ..._paymentHistory.take(15).map(
+            (tx) => ListTile(
+              dense: true,
+              leading: Icon(
+                tx.type == 'paid' ? Icons.arrow_downward : Icons.undo,
+                color: tx.type == 'paid' ? Colors.green : Colors.orange,
+              ),
+              title: Text('${tx.studentName} • ${_currency.format(tx.amount)}'),
+              subtitle: Text('${tx.courseName} • ${tx.date.replaceAll("T", " ").substring(0, tx.date.length >= 16 ? 16 : tx.date.length)}'),
+            ),
+          ),
         const SizedBox(height: 12),
         Text(
           'Lịch sử cộng bù Lễ / Tết (${_holidayLogs.length})',

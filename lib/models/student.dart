@@ -214,6 +214,47 @@ class CourseEnrollment {
   }
 }
 
+class PaymentTransaction {
+  final String id;
+  final String date;
+  final String studentName;
+  final String courseName;
+  final double amount;
+  final String type; // 'paid' | 'refund'
+  final String note;
+
+  PaymentTransaction({
+    required this.id,
+    required this.date,
+    required this.studentName,
+    required this.courseName,
+    required this.amount,
+    this.type = 'paid',
+    this.note = '',
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'date': date,
+        'studentName': studentName,
+        'courseName': courseName,
+        'amount': amount,
+        'type': type,
+        'note': note,
+      };
+
+  factory PaymentTransaction.fromMap(Map<String, dynamic> map) =>
+      PaymentTransaction(
+        id: (map['id'] as String?) ?? '',
+        date: (map['date'] as String?) ?? '',
+        studentName: (map['studentName'] as String?) ?? '',
+        courseName: (map['courseName'] as String?) ?? '',
+        amount: ((map['amount'] as num?) ?? 0).toDouble(),
+        type: (map['type'] as String?) ?? 'paid',
+        note: (map['note'] as String?) ?? '',
+      );
+}
+
 class HolidayLog {
   final String id;
   final String name;
@@ -254,6 +295,7 @@ class Student {
   final List<String> members;
   final String phone;
   final String parentTitle;
+  final String gender; // 'male' | 'female'
   final String notes;
   final List<String> scheduleDays; // e.g. ['T3', 'T5']
   final String scheduleSlot; // e.g. '18:00'
@@ -269,6 +311,7 @@ class Student {
     List<String>? members,
     this.phone = '',
     this.parentTitle = 'chị',
+    this.gender = 'female',
     this.notes = '',
     List<String>? scheduleDays,
     this.scheduleSlot = '',
@@ -330,6 +373,7 @@ class Student {
     List<String>? members,
     String? phone,
     String? parentTitle,
+    String? gender,
     String? notes,
     List<String>? scheduleDays,
     String? scheduleSlot,
@@ -345,6 +389,7 @@ class Student {
       members: members ?? this.members,
       phone: phone ?? this.phone,
       parentTitle: parentTitle ?? this.parentTitle,
+      gender: gender ?? this.gender,
       notes: notes ?? this.notes,
       scheduleDays: scheduleDays ?? this.scheduleDays,
       scheduleSlot: scheduleSlot ?? this.scheduleSlot,
@@ -362,6 +407,7 @@ class Student {
         'members': members,
         'phone': phone,
         'parentTitle': parentTitle,
+        'gender': gender,
         'notes': notes,
         'scheduleDays': scheduleDays,
         'scheduleSlot': scheduleSlot,
@@ -380,6 +426,7 @@ class Student {
             : [map['fullName'] as String],
         phone: (map['phone'] as String?) ?? '',
         parentTitle: (map['parentTitle'] as String?) ?? 'chị',
+        gender: (map['gender'] as String?) ?? 'female',
         notes: (map['notes'] as String?) ?? '',
         scheduleDays: map['scheduleDays'] != null
             ? List<String>.from(map['scheduleDays'] as List<dynamic>)

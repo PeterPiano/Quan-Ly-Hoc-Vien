@@ -19,6 +19,7 @@ class StudentFormSheet extends StatefulWidget {
 class _StudentFormSheetState extends State<StudentFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late bool _isGroup;
+  late String _gender;
   late final TextEditingController _groupNameCtrl;
   late final TextEditingController _membersCtrl;
   late final TextEditingController _nameCtrl;
@@ -45,6 +46,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     final currentCourse = (e != null && e.courses.isNotEmpty) ? e.courses.first : null;
 
     _isGroup = e?.isGroup ?? false;
+    _gender = e?.gender ?? 'female';
     _groupNameCtrl = TextEditingController(text: e?.groupName ?? '');
     _membersCtrl = TextEditingController(
       text: (e != null && e.isGroup) ? e.members.join('\n') : '',
@@ -152,6 +154,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         widget.existing!.copyWith(
           fullName: fullName,
           isGroup: _isGroup,
+        gender: _gender,
+          gender: _gender,
           groupName: groupName,
           members: members,
           phone: _phoneCtrl.text.trim(),
@@ -172,6 +176,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         id: 'hv_$nowMs',
         fullName: fullName,
         isGroup: _isGroup,
+        gender: _gender,
         groupName: groupName,
         members: members,
         phone: _phoneCtrl.text.trim(),
@@ -258,6 +263,26 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                       : null,
                 ),
               ] else ...[
+                Row(
+                  children: [
+                    const Text('Giới tính:', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 10),
+                    ChoiceChip(
+                      avatar: const Icon(Icons.male, size: 16),
+                      label: const Text('Nam'),
+                      selected: _gender == 'male',
+                      onSelected: (_) => setState(() => _gender = 'male'),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      avatar: const Icon(Icons.female, size: 16),
+                      label: const Text('Nữ'),
+                      selected: _gender == 'female',
+                      onSelected: (_) => setState(() => _gender = 'female'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(

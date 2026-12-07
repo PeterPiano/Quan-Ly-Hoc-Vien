@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/student.dart';
 
@@ -19,10 +18,10 @@ class AppSettings {
     this.centerSubtitle = 'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
     this.defaultReminderDays = 5,
     this.bankCode = 'VCB',
-    this.bankAccount = '0501000016482',
+    this.bankAccount = '',
     this.bankOwner = 'HUNG MUSIC ACADEMY',
-    this.googleSyncUrl = 'https://script.google.com/macros/s/AKfycbytMFU6PTbRZNzVjyFJCf39U4yNReZaYuv7UNL-bsZ_NCaWWgT7F4-hyPOoF1FQc_XP/exec',
-    this.googleSyncKey = 'hungmusic2026',
+    this.googleSyncUrl = '',
+    this.googleSyncKey = '',
     this.paymentPin = '1234',
   });
 
@@ -53,17 +52,22 @@ class AppSettings {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'centerName': centerName,
-        'centerSubtitle': centerSubtitle,
-        'defaultReminderDays': defaultReminderDays,
-        'bankCode': bankCode,
-        'bankAccount': bankAccount,
-        'bankOwner': bankOwner,
-        'googleSyncUrl': googleSyncUrl,
-        'googleSyncKey': googleSyncKey,
-        'paymentPin': paymentPin,
-      };
+  Map<String, dynamic> toMap({bool includeSecret = true}) {
+    final m = <String, dynamic>{
+      'centerName': centerName,
+      'centerSubtitle': centerSubtitle,
+      'defaultReminderDays': defaultReminderDays,
+      'bankCode': bankCode,
+      'bankAccount': bankAccount,
+      'bankOwner': bankOwner,
+      'paymentPin': paymentPin,
+    };
+    if (includeSecret) {
+      m['googleSyncUrl'] = googleSyncUrl;
+      m['googleSyncKey'] = googleSyncKey;
+    }
+    return m;
+  }
 
   factory AppSettings.fromMap(Map<String, dynamic> map) => AppSettings(
         centerName: (map['centerName'] as String?) ?? 'Hùng Music Academy',
@@ -71,18 +75,20 @@ class AppSettings {
             'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
         defaultReminderDays: (map['defaultReminderDays'] as int?) ?? 5,
         bankCode: (map['bankCode'] as String?) ?? 'VCB',
-        bankAccount: (map['bankAccount'] as String?) ?? '0501000016482',
+        bankAccount: (map['bankAccount'] as String?) ?? '',
         bankOwner: (map['bankOwner'] as String?) ?? 'HUNG MUSIC ACADEMY',
-        googleSyncUrl: (map['googleSyncUrl'] as String?) ?? 'https://script.google.com/macros/s/AKfycbytMFU6PTbRZNzVjyFJCf39U4yNReZaYuv7UNL-bsZ_NCaWWgT7F4-hyPOoF1FQc_XP/exec',
-        googleSyncKey: (map['googleSyncKey'] as String?) ?? 'hungmusic2026',
+        googleSyncUrl: (map['googleSyncUrl'] as String?) ?? '',
+        googleSyncKey: (map['googleSyncKey'] as String?) ?? '',
         paymentPin: (map['paymentPin'] as String?) ?? '1234',
       );
 }
 
 class StorageService {
-  static const _studentsKey = 'hm_students_v3_nov2026';
+  static const _studentsKey = 'hm_students_v4_secure';
   static const _holidayLogsKey = 'hm_holiday_logs_v2';
-  static const _settingsKey = 'hm_settings_v2';
+  static const _paymentHistoryKey = 'hm_payment_history_v1';
+  static const _syncVersionKey = 'hm_sync_version_v1';
+  static const _settingsKey = 'hm_settings_v3';
 
   Future<AppSettings> loadSettings() async {
     try {
@@ -91,12 +97,7 @@ class StorageService {
       if (raw != null && raw.isNotEmpty) {
         return AppSettings.fromMap(json.decode(raw) as Map<String, dynamic>);
       }
-      return AppSettings(
-        centerName: prefs.getString('hm_center_name') ?? 'Hùng Music Academy',
-        centerSubtitle: prefs.getString('hm_center_subtitle') ??
-            'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
-        defaultReminderDays: prefs.getInt('hm_default_reminder_days') ?? 5,
-      );
+      return const AppSettings();
     } catch (_) {
       return const AppSettings();
     }
@@ -109,10 +110,27 @@ class StorageService {
     } catch (_) {}
   }
 
+  Future<int> loadSyncVersion() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getInt(_syncVersionKey) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> saveSyncVersion(int version) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_syncVersionKey, version);
+    } catch (_) {}
+  }
+
   Future<List<Student>> loadStudents() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_studentsKey);
+      final raw = prefs.getString(_studentsKey) ??
+          prefs.getString('hm_students_v3_nov2026');
       if (raw != null && raw.isNotEmpty) {
         final List<dynamic> decoded = json.decode(raw);
         return decoded
@@ -120,17 +138,7 @@ class StorageService {
             .toList();
       }
     } catch (_) {}
-
-    try {
-      final assetRaw =
-          await rootBundle.loadString('assets/initial_students.json');
-      final List<dynamic> decoded = json.decode(assetRaw);
-      return decoded
-          .map((e) => Student.fromMap(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
-    }
+    return [];
   }
 
   Future<void> saveStudents(List<Student> students) async {
@@ -163,6 +171,30 @@ class StorageService {
       await prefs.setString(
         _holidayLogsKey,
         json.encode(logs.map((e) => e.toMap()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<List<PaymentTransaction>> loadPaymentHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_paymentHistoryKey);
+      if (raw == null || raw.isEmpty) return [];
+      final List<dynamic> decoded = json.decode(raw);
+      return decoded
+          .map((e) => PaymentTransaction.fromMap(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> savePaymentHistory(List<PaymentTransaction> history) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _paymentHistoryKey,
+        json.encode(history.map((e) => e.toMap()).toList()),
       );
     } catch (_) {}
   }

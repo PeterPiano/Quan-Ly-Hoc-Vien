@@ -1,19 +1,15 @@
 /**
- * HÙNG MUSIC ACADEMY - ĐỒNG BỘ 2 CHIỀU GOOGLE SHEETS (WEB APP <-> ANDROID)
- * Hướng dẫn cài đặt (chỉ làm 1 lần):
- * 1. Tạo 1 file Google Sheets mới trên Google Drive của bạn.
- * 2. Chọn menu: Tiện ích mở rộng (Extensions) -> Apps Script.
- * 3. Xóa code mặc định, dán toàn bộ code này vào và bấm Lưu (Ctrl+S).
- * 4. Bấm Triển khai (Deploy) -> Tùy chọn triển khai mới (New deployment) -> chọn loại: Ứng dụng web (Web app).
- *    - Thực thi với tư cách: Tôi (Me)
- *    - Ai có quyền truy cập: Bất kỳ ai (Anyone)
- * 5. Bấm Triển khai -> Cấp quyền -> Sao chép URL Ứng dụng web (https://script.google.com/macros/s/.../exec)
- *    và dán vào mục "Đồng bộ Google" trong Cài đặt trên cả Web App và App Android!
+ * HÙNG MUSIC ACADEMY - ĐỒNG BỘ 2 CHIỀU AN TOÀN (V3)
+ * Tính năng mới:
+ * - Chống ghi đè dữ liệu giữa Web và Android bằng kiểm tra phiên bản (syncVersion).
+ * - Hỗ trợ kiểm tra kết nối thực tế (action=ping).
+ * - Tự động ghi 2 bảng dễ đọc trên Google Sheets: DanhSachHocVien và LichSuGiaoDich.
  */
 
-const SECRET_KEY = 'hungmusic2026'; // Có thể đổi mã bảo mật này (nhớ nhập giống nhau trên App)
+const SECRET_KEY = 'THAY_MA_BAO_MAT_CUA_BAN_TAI_DAY'; // Đổi thành mã bí mật riêng của bạn (ví dụ: HM@2026!)
 const STATE_SHEET = '_APP_STATE';
 const VIEW_SHEET = 'DanhSachHocVien';
+const TX_SHEET = 'LichSuGiaoDich';
 
 function getOrCreateSheet(ss, name) {
   let sh = ss.getSheetByName(name);
@@ -34,16 +30,26 @@ function jsonResponse(obj) {
 
 function doGet(e) {
   try {
-    const key = (e && e.parameter && e.parameter.key) ? String(e.parameter.key) : '';
+    const params = (e && e.parameter) ? e.parameter : {};
+    const key = params.key ? String(params.key) : '';
     if (SECRET_KEY && key !== SECRET_KEY) {
       return jsonResponse({ ok: false, error: 'Sai mã bảo mật (Sync Key).' });
     }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = ss.getSheetByName(STATE_SHEET);
-    if (!sh) return jsonResponse({ ok: true, state: null });
+    const remoteVersion = sh ? (Number(sh.getRange('C1').getValue()) || 0) : 0;
+    const remoteUpdatedAt = sh ? String(sh.getRange('B1').getValue() || '') : '';
+
+    if (params.action === 'ping') {
+      return jsonResponse({ ok: true, connected: true, syncVersion: remoteVersion, updatedAt: remoteUpdatedAt });
+    }
+
+    if (!sh) return jsonResponse({ ok: true, syncVersion: 0, state: null });
     const raw = sh.getRange('A1').getValue();
-    if (!raw) return jsonResponse({ ok: true, state: null });
-    return jsonResponse({ ok: true, state: JSON.parse(raw) });
+    if (!raw) return jsonResponse({ ok: true, syncVersion: 0, state: null });
+    const state = JSON.parse(raw);
+    state.syncVersion = remoteVersion;
+    return jsonResponse({ ok: true, syncVersion: remoteVersion, updatedAt: remoteUpdatedAt, state: state });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }
@@ -61,31 +67,60 @@ function doPost(e) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const stateSh = getOrCreateSheet(ss, STATE_SHEET);
-    stateSh.getRange('A1').setValue(JSON.stringify(state));
-    stateSh.getRange('B1').setValue(new Date().toISOString());
+    const remoteVersion = Number(stateSh.getRange('C1').getValue()) || 0;
+    const baseVersion = Number(body.baseVersion || 0);
+    const force = body.force === true;
 
-    // Tự động cập nhật bảng dễ đọc trên Google Sheets
+    // Chống ghi đè dữ liệu giữa Web và Android
+    if (!force && remoteVersion > 0 && baseVersion < remoteVersion) {
+      const existingRaw = stateSh.getRange('A1').getValue();
+      return jsonResponse({
+        ok: false,
+        conflict: true,
+        error: 'Dữ liệu trên Google đã có phiên bản mới hơn (v' + remoteVersion + '). Hãy tải bản mới nhất về trước để tránh ghi đè!',
+        remoteVersion: remoteVersion,
+        remoteState: existingRaw ? JSON.parse(existingRaw) : null
+      });
+    }
+
+    const nextVersion = remoteVersion + 1;
+    const nowIso = new Date().toISOString();
+    state.syncVersion = nextVersion;
+    state.updatedAt = nowIso;
+    // Không lưu mã bảo mật vào sheet JSON
+    if (state.settings) {
+      delete state.settings.googleSyncKey;
+    }
+
+    stateSh.getRange('A1').setValue(JSON.stringify(state));
+    stateSh.getRange('B1').setValue(nowIso);
+    stateSh.getRange('C1').setValue(nextVersion);
+
+    // 1. Bảng DanhSachHocVien
     const viewSh = getOrCreateSheet(ss, VIEW_SHEET);
     viewSh.clearContents();
     const rows = [[
-      'Họ và tên', 'Nhóm gia đình', 'Số HV', 'Khóa học',
-      'Bắt đầu', 'Kết thúc', 'Học phí (VNĐ)', 'Tình trạng',
+      'Họ và tên', 'Giới tính', 'Nhóm gia đình', 'Số HV', 'Khóa học',
+      'Bắt đầu', 'Kết thúc', 'Học phí thực (VNĐ)', 'Giảm (%)', 'Tình trạng',
       'Số điện thoại', 'Lịch học', 'Tiến độ giáo trình', 'Ghi chú'
     ]];
-    const students = state.students || [];
-    students.forEach(function(s) {
+    (state.students || []).forEach(function(s) {
       const hc = (s.members && s.members.length) ? s.members.length : 1;
       const sched = ((s.scheduleDays || []).join(', ') + ' ' + (s.scheduleSlot || '')).trim();
+      const genderLabel = s.isGroup ? 'Nhóm' : (s.gender === 'male' ? 'Nam' : 'Nữ');
       (s.courses || []).forEach(function(c) {
+        const fee = c.isExempt ? 0 : Math.round((Number(c.tuitionFee) || 0) * (100 - (Number(c.discountPercent) || 0)) / 100);
         rows.push([
           s.fullName || '',
+          genderLabel,
           s.isGroup ? (s.groupName || 'Nhóm') : 'Cá nhân',
           hc,
           c.courseName || '',
           fmtVN(c.startDate),
           fmtVN(c.endDate),
-          Number(c.tuitionFee || 0),
-          c.isPaid ? 'Đã nộp' : 'Chưa nộp',
+          fee,
+          c.isExempt ? 100 : (Number(c.discountPercent) || 0),
+          c.isExempt ? 'Miễn học phí' : (c.isPaid ? 'Đã nộp' : 'Chưa nộp'),
           s.phone || '',
           sched,
           s.progressNote || '',
@@ -94,7 +129,24 @@ function doPost(e) {
       });
     });
     viewSh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-    return jsonResponse({ ok: true, updatedAt: state.updatedAt || new Date().toISOString(), rows: rows.length - 1 });
+
+    // 2. Bảng LichSuGiaoDich
+    const txSh = getOrCreateSheet(ss, TX_SHEET);
+    txSh.clearContents();
+    const txRows = [['Thời gian', 'Học viên', 'Khóa học', 'Số tiền (VNĐ)', 'Loại giao dịch', 'Ghi chú']];
+    (state.paymentHistory || []).forEach(function(tx) {
+      txRows.push([
+        String(tx.date || '').replace('T', ' ').slice(0, 16),
+        tx.studentName || '',
+        tx.courseName || '',
+        Number(tx.amount || 0),
+        tx.type === 'refund' ? 'Hủy / Hoàn trạng thái' : 'Thu học phí',
+        tx.note || ''
+      ]);
+    });
+    txSh.getRange(1, 1, txRows.length, txRows[0].length).setValues(txRows);
+
+    return jsonResponse({ ok: true, syncVersion: nextVersion, updatedAt: nowIso });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }

@@ -51,10 +51,17 @@ class InvoicePdfService {
     final doc = pw.Document();
     doc.addPage(
       pw.Page(
-        pageFormat: format,
-        margin: pw.EdgeInsets.all(isA6 ? 14 : 20),
+        pageTheme: pw.PageTheme(
+          pageFormat: format,
+          margin: pw.EdgeInsets.all(isA6 ? 14 : 20),
+          buildBackground: (_) => pw.FullPage(
+            ignoreMargins: true,
+            child: pw.Container(color: PdfColors.white),
+          ),
+        ),
         build: (ctx) => pw.Container(
           decoration: pw.BoxDecoration(
+            color: PdfColors.white,
             border: pw.Border.all(color: PdfColors.grey800, width: 1.5),
             borderRadius: pw.BorderRadius.circular(8),
           ),
@@ -342,6 +349,40 @@ class InvoicePdfService {
   }) async {
     PdfPageFormat selectedFormat = PdfPageFormat.a5;
 
+    Future<File?> saveInvoicePngToPhone(PdfPageFormat fmt) async {
+      final pdfBytes = await buildInvoicePdf(
+        settings: settings,
+        student: student,
+        course: course,
+        format: fmt,
+      );
+      await for (final page in Printing.raster(pdfBytes, dpi: 220)) {
+        final pngBytes = await page.toPng();
+        final safeName = VietQrService.stripDiacritics(student.fullName)
+            .replaceAll(' ', '_');
+        final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+        final fileName = 'HoaDon_${safeName}_$stamp.png';
+
+        // Ưu tiên lưu trực tiếp vào thư mục Download của điện thoại
+        try {
+          final downloadDir = Directory('/storage/emulated/0/Download');
+          if (await downloadDir.exists()) {
+            final f = File('${downloadDir.path}/$fileName');
+            await f.writeAsBytes(pngBytes, flush: true);
+            return f;
+          }
+        } catch (_) {}
+
+        // Dự phòng: lưu vào thư mục ngoài của ứng dụng hoặc bộ nhớ tạm
+        final extDir = await getExternalStorageDirectory() ??
+            await getTemporaryDirectory();
+        final f = File('${extDir.path}/$fileName');
+        await f.writeAsBytes(pngBytes, flush: true);
+        return f;
+      }
+      return null;
+    }
+
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -376,24 +417,58 @@ class InvoicePdfService {
                 onPressed: () async {
                   Navigator.pop(ctx);
                   try {
-                    final pdfBytes = await buildInvoicePdf(
-                      settings: settings,
-                      student: student,
-                      course: course,
-                      format: selectedFormat,
-                    );
-                    await for (final page in Printing.raster(pdfBytes, dpi: 220)) {
-                      final pngBytes = await page.toPng();
-                      final dir = await getTemporaryDirectory();
-                      final safeName = VietQrService.stripDiacritics(student.fullName)
-                          .replaceAll(' ', '_');
-                      final file = File('${dir.path}/HoaDon_$safeName.png');
-                      await file.writeAsBytes(pngBytes, flush: true);
-                      await Share.shareXFiles(
-                        [XFile(file.path)],
-                        text: 'Hóa đơn học phí ${student.fullName} - ${settings.centerName}',
+                    final saved = await saveInvoicePngToPhone(selectedFormat);
+                    if (saved != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 6),
+                          content: Text('Đã tải ảnh về máy: ${saved.path}'),
+                          action: SnackBarAction(
+                            label: 'Gửi Zalo',
+                            onPressed: () {
+                              Share.shareXFiles(
+                                [XFile(saved.path)],
+                                text:
+                                    'Hóa đơn học phí ${student.fullName} - ${settings.centerName}',
+                              );
+                            },
+                          ),
+                        ),
                       );
-                      break;
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Lỗi lưu ảnh PNG: $e')),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.download),
+                label: const Text('Tải ảnh hóa đơn (.PNG) về máy'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final saved = await saveInvoicePngToPhone(selectedFormat);
+                    if (saved != null) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Đã lưu về máy & mở chia sẻ: ${saved.path}'),
+                          ),
+                        );
+                      }
+                      await Share.shareXFiles(
+                        [XFile(saved.path)],
+                        text:
+                            'Hóa đơn học phí ${student.fullName} - ${settings.centerName}',
+                      );
                     }
                   } catch (e) {
                     if (context.mounted) {
@@ -403,8 +478,8 @@ class InvoicePdfService {
                     }
                   }
                 },
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('Xuất & Gửi ảnh hóa đơn (.PNG)'),
+                icon: const Icon(Icons.share),
+                label: const Text('Lưu về máy & Gửi ngay qua Zalo'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(

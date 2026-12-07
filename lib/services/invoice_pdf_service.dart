@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
@@ -343,17 +346,17 @@ class InvoicePdfService {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('In hóa đơn học phí'),
+          title: const Text('In / Xuất ảnh hóa đơn'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 '${student.fullName} • ${course.courseName}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              const Text('Chọn khổ giấy in:'),
+              const Text('Chọn khổ giấy:'),
               const SizedBox(height: 8),
               SegmentedButton<PdfPageFormat>(
                 segments: const [
@@ -364,29 +367,72 @@ class InvoicePdfService {
                 onSelectionChanged: (set) =>
                     setState(() => selectedFormat = set.first),
               ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.teal.shade700,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final pdfBytes = await buildInvoicePdf(
+                      settings: settings,
+                      student: student,
+                      course: course,
+                      format: selectedFormat,
+                    );
+                    await for (final page in Printing.raster(pdfBytes, dpi: 220)) {
+                      final pngBytes = await page.toPng();
+                      final dir = await getTemporaryDirectory();
+                      final safeName = VietQrService.stripDiacritics(student.fullName)
+                          .replaceAll(' ', '_');
+                      final file = File('${dir.path}/HoaDon_$safeName.png');
+                      await file.writeAsBytes(pngBytes, flush: true);
+                      await Share.shareXFiles(
+                        [XFile(file.path)],
+                        text: 'Hóa đơn học phí ${student.fullName} - ${settings.centerName}',
+                      );
+                      break;
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Lỗi xuất ảnh PNG: $e')),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('Xuất & Gửi ảnh hóa đơn (.PNG)'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await Printing.layoutPdf(
+                    name: 'HoaDon_${student.fullName}.pdf',
+                    format: selectedFormat,
+                    onLayout: (_) => buildInvoicePdf(
+                      settings: settings,
+                      student: student,
+                      course: course,
+                      format: selectedFormat,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.print),
+                label: const Text('In trực tiếp / Lưu PDF'),
+              ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Đóng'),
-            ),
-            FilledButton.icon(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await Printing.layoutPdf(
-                  name: 'HoaDon_${student.fullName}.pdf',
-                  format: selectedFormat,
-                  onLayout: (_) => buildInvoicePdf(
-                    settings: settings,
-                    student: student,
-                    course: course,
-                    format: selectedFormat,
-                  ),
-                );
-              },
-              icon: const Icon(Icons.print),
-              label: const Text('In qua Google / Android'),
             ),
           ],
         ),

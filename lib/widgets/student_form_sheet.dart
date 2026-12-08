@@ -245,7 +245,6 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           level: _levelCtrl.text.trim(),
           recitalPiece: _recitalCtrl.text.trim(),
           progressNote: _progressCtrl.text.trim(),
-        teacherComment: _teacherCommentCtrl.text.trim(),
           teacherComment: _teacherCommentCtrl.text.trim(),
           courses: existingCourses,
         ),

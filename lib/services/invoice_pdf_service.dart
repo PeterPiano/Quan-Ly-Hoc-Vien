@@ -245,7 +245,7 @@ class InvoicePdfService {
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      '- Chính sách đóng học phí: Phụ huynh vui lòng hoàn tất học phí vào ngày bắt đầu khóa học hoặc trong tuần đầu tiên của khóa học. Ví dụ: Khóa học từ ngày 10/01 đến 10/04, học phí cần được hoàn tất trong tuần đầu tiên, kể từ ngày 10/01.',
+                      '- Chính sách đóng học phí: Phụ huynh vui lòng hoàn tất học phí vào ngày bắt đầu khóa học hoặc trong 02 tuần đầu tiên của khóa học. Ví dụ: Khóa học từ ngày 10/01 đến 10/04, học phí cần được hoàn tất trong 02 tuần đầu tiên, kể từ ngày 10/01.',
                       style: pw.TextStyle(font: fontRegular, fontSize: baseSize - 2),
                     ),
                   ],

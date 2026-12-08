@@ -637,7 +637,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
-                  labelText: 'Số điện thoại',
+                  labelText: 'Số điện thoại (nhiều số cách nhau dấu phẩy)',
                   border: OutlineInputBorder(),
                 ),
               ),

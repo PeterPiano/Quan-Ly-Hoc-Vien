@@ -379,13 +379,26 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             Builder(
               builder: (_) {
-                var cleanP = s.phone.replaceAll(RegExp(r'\D'), '');
-                if (cleanP.startsWith('84') && cleanP.length >= 11) {
-                  cleanP = '0${cleanP.substring(2)}';
+                final phoneList = s.phone
+                    .split(RegExp(r'[,;/|\n]+'))
+                    .map((p) {
+                      var d = p.replaceAll(RegExp(r'\D'), '');
+                      if (d.startsWith('84') && d.length >= 11) d = '0${d.substring(2)}';
+                      return d;
+                    })
+                    .where((d) => d.length >= 8)
+                    .toList();
+                final cleanP = phoneList.isNotEmpty ? phoneList.first : '';
+                int loginCount = 0;
+                String lastLoginAt = '';
+                for (final ph in phoneList) {
+                  final st = _parentLoginStats[ph] as Map<String, dynamic>?;
+                  if (st != null) {
+                    loginCount += (st['count'] as int?) ?? 0;
+                    final la = (st['lastAt'] as String?) ?? '';
+                    if (la.isNotEmpty && la.compareTo(lastLoginAt) > 0) lastLoginAt = la;
+                  }
                 }
-                final stat = _parentLoginStats[cleanP] as Map<String, dynamic>?;
-                final loginCount = (stat?['count'] as int?) ?? 0;
-                final lastLoginAt = (stat?['lastAt'] as String?) ?? '';
                 final effPin = s.parentPin.trim().isNotEmpty
                     ? s.parentPin.trim()
                     : (cleanP.length >= 4 ? cleanP.substring(cleanP.length - 4) : '');

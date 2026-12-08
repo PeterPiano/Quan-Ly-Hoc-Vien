@@ -489,14 +489,209 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            if (s.progressNote.isNotEmpty)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.menu_book_outlined, color: Colors.teal),
-                title: const Text('Tiến độ giáo trình'),
-                subtitle: Text(s.progressNote),
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDFA),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF99F6E4)),
               ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Theo dõi bài học & Dự thi cuối năm',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: Color(0xFF115E59),
+                        ),
+                      ),
+                      if (s.level.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE0E7FF),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '🎓 ${s.level}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF3730A3),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '🎹 Bài học hiện tại: ${s.progressNote.isNotEmpty ? s.progressNote : 'Chưa cập nhật'}',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '🏆 Bài dự thi cuối năm: ${s.recitalPiece.isNotEmpty ? s.recitalPiece : 'Chưa chọn'}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF92400E),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (s.progressNote.isNotEmpty)
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: () {
+                              final updated = s.copyWith(
+                                lessonHistory: [
+                                  ...s.lessonHistory,
+                                  LessonLog(
+                                    id: 'ls_${DateTime.now().millisecondsSinceEpoch}',
+                                    date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                                    title: s.progressNote.trim(),
+                                    note: 'Hoàn thành bài học',
+                                  ),
+                                ],
+                                progressNote: '',
+                              );
+                              setState(() {
+                                final idx = _students.indexWhere((x) => x.id == s.id);
+                                if (idx >= 0) _students[idx] = updated;
+                              });
+                              _persist();
+                              Navigator.pop(ctx);
+                              _showStudentDetailSheet(updated);
+                            },
+                            icon: const Icon(Icons.check, size: 15),
+                            label: const Text('Xong bài này', style: TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                      if (s.progressNote.isNotEmpty) const SizedBox(width: 6),
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () async {
+                            final titleCtrl = TextEditingController();
+                            final noteCtrl = TextEditingController();
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (dCtx) => AlertDialog(
+                                title: const Text('Lưu bài đã học'),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    TextField(
+                                      controller: titleCtrl,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Tên bài / Giáo trình *',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    TextField(
+                                      controller: noteCtrl,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Nhận xét của giáo viên (tùy chọn)',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(dCtx, false),
+                                    child: const Text('Hủy'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.pop(dCtx, true),
+                                    child: const Text('Lưu'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (ok == true && titleCtrl.text.trim().isNotEmpty) {
+                              final updated = s.copyWith(
+                                lessonHistory: [
+                                  ...s.lessonHistory,
+                                  LessonLog(
+                                    id: 'ls_${DateTime.now().millisecondsSinceEpoch}',
+                                    date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                                    title: titleCtrl.text.trim(),
+                                    note: noteCtrl.text.trim(),
+                                  ),
+                                ],
+                              );
+                              setState(() {
+                                final idx = _students.indexWhere((x) => x.id == s.id);
+                                if (idx >= 0) _students[idx] = updated;
+                              });
+                              _persist();
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              _showStudentDetailSheet(updated);
+                            }
+                          },
+                          icon: const Icon(Icons.add, size: 15),
+                          label: const Text('Lưu bài đã học', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (s.lessonHistory.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Lịch sử các bài đã học (${s.lessonHistory.length} bài):',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    ...s.lessonHistory.reversed.take(10).map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '• ${item.title} (${item.date})${item.note.isNotEmpty ? ' - ${item.note}' : ''}',
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () {
+                                    final updated = s.copyWith(
+                                      lessonHistory: s.lessonHistory
+                                          .where((x) => x.id != item.id)
+                                          .toList(),
+                                    );
+                                    setState(() {
+                                      final idx = _students.indexWhere((x) => x.id == s.id);
+                                      if (idx >= 0) _students[idx] = updated;
+                                    });
+                                    _persist();
+                                    Navigator.pop(ctx);
+                                    _showStudentDetailSheet(updated);
+                                  },
+                                  child: const Icon(Icons.close, size: 15, color: Colors.black45),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                  ],
+                ],
+              ),
+            ),
             if (s.notes.isNotEmpty)
               ListTile(
                 dense: true,

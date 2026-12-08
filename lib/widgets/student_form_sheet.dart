@@ -40,6 +40,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
   late final TextEditingController _parentPinCtrl;
   late final TextEditingController _notesCtrl;
   late final TextEditingController _slotCtrl;
+  late final TextEditingController _levelCtrl;
+  late final TextEditingController _recitalCtrl;
   late final TextEditingController _progressCtrl;
   late Set<String> _scheduleDays;
   static const _allDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -140,6 +142,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _parentPinCtrl.dispose();
     _notesCtrl.dispose();
     _slotCtrl.dispose();
+    _levelCtrl.dispose();
+    _recitalCtrl.dispose();
     _progressCtrl.dispose();
     _courseCtrl.dispose();
     _feeCtrl.dispose();
@@ -231,6 +235,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           notes: _notesCtrl.text.trim(),
           scheduleDays: _scheduleDays.toList(),
           scheduleSlot: _slotCtrl.text.trim(),
+          level: _levelCtrl.text.trim(),
+          recitalPiece: _recitalCtrl.text.trim(),
           progressNote: _progressCtrl.text.trim(),
           courses: existingCourses,
         ),
@@ -655,6 +661,39 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                 controller: _notesCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Ghi chú lịch học',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _levelCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Trình độ (Nhập môn, Cơ bản 1, Trung cấp...)',
+                  prefixIcon: Icon(Icons.school_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: ['Nhập môn', 'Cơ bản 1', 'Cơ bản 2', 'Trung cấp', 'Nâng cao']
+                    .map(
+                      (lv) => ActionChip(
+                        label: Text(lv, style: const TextStyle(fontSize: 11.5)),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => setState(() => _levelCtrl.text = lv),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _recitalCtrl,
+                decoration: const InputDecoration(
+                  labelText: '🏆 Bài dự thi chương trình cuối năm',
+                  hintText: 'Ví dụ: River Flows in You, Für Elise...',
+                  prefixIcon: Icon(Icons.emoji_events_outlined, color: Colors.amber),
                   border: OutlineInputBorder(),
                 ),
               ),

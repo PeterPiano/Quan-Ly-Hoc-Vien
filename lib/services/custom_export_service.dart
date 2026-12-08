@@ -32,7 +32,9 @@ class CustomExportService {
     ExportColumnDef('schedule', 'Lịch học', pdfWeight: 1.15),
     ExportColumnDef('birthDate', 'Ngày sinh', pdfWeight: 0.9),
     ExportColumnDef('gender', 'Giới tính', pdfWeight: 0.65),
-    ExportColumnDef('progress', 'Tiến độ / Bài học', pdfWeight: 1.3),
+    ExportColumnDef('level', 'Trình độ', pdfWeight: 0.9),
+    ExportColumnDef('progress', 'Bài học hiện tại', pdfWeight: 1.3),
+    ExportColumnDef('recitalPiece', 'Bài dự thi cuối năm', pdfWeight: 1.35),
     ExportColumnDef('notes', 'Ghi chú', pdfWeight: 1.3),
   ];
 
@@ -214,7 +216,9 @@ class CustomExportService {
               'schedule': schedStr,
               'birthDate': _fmtBirth(m.birthDate),
               'gender': _fmtGender(m.gender),
+              'level': s.level,
               'progress': m.progressNote.isNotEmpty ? m.progressNote : s.progressNote,
+              'recitalPiece': s.recitalPiece,
               'notes': s.notes,
             },
           ));
@@ -247,7 +251,9 @@ class CustomExportService {
             'schedule': schedStr,
             'birthDate': birthStr,
             'gender': genderStr,
+            'level': s.level,
             'progress': s.progressNote,
+            'recitalPiece': s.recitalPiece,
             'notes': s.notes,
           },
         ));

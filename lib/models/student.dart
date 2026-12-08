@@ -2,6 +2,34 @@ import 'dart:convert';
 
 enum CourseStatus { active, preserved, upcoming, completed }
 
+class LessonLog {
+  final String id;
+  final String date; // YYYY-MM-DD
+  final String title;
+  final String note;
+
+  LessonLog({
+    required this.id,
+    required this.date,
+    required this.title,
+    this.note = '',
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'date': date,
+        'title': title,
+        'note': note,
+      };
+
+  factory LessonLog.fromMap(Map<String, dynamic> map) => LessonLog(
+        id: (map['id'] as String?) ?? '',
+        date: (map['date'] as String?) ?? '',
+        title: (map['title'] as String?) ?? '',
+        note: (map['note'] as String?) ?? '',
+      );
+}
+
 class AttendanceRecord {
   final String date; // YYYY-MM-DD
   final String status; // 'present' | 'absent' | 'makeup'
@@ -226,6 +254,9 @@ class MemberProfile {
     this.gender = 'female',
     this.birthDate = '',
     this.avatarData = '',
+    this.level = '',
+    this.recitalPiece = '',
+    List<LessonLog>? lessonHistory,
     this.progressNote = '',
   });
 
@@ -234,6 +265,9 @@ class MemberProfile {
     String? gender,
     String? birthDate,
     String? avatarData,
+    String? level,
+    String? recitalPiece,
+    List<LessonLog>? lessonHistory,
     String? progressNote,
   }) =>
       MemberProfile(
@@ -241,7 +275,10 @@ class MemberProfile {
         gender: gender ?? this.gender,
         birthDate: birthDate ?? this.birthDate,
         avatarData: avatarData ?? this.avatarData,
-        progressNote: progressNote ?? this.progressNote,
+        level: level ?? this.level,
+      recitalPiece: recitalPiece ?? this.recitalPiece,
+      lessonHistory: lessonHistory ?? this.lessonHistory,
+      progressNote: progressNote ?? this.progressNote,
       );
 
   Map<String, dynamic> toMap() => {
@@ -249,6 +286,9 @@ class MemberProfile {
         'gender': gender,
         'birthDate': birthDate,
         'avatarData': avatarData,
+        'level': level,
+        'recitalPiece': recitalPiece,
+        'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
       };
 
@@ -257,6 +297,9 @@ class MemberProfile {
         gender: (map['gender'] as String?) ?? 'female',
         birthDate: (map['birthDate'] as String?) ?? '',
         avatarData: (map['avatarData'] as String?) ?? '',
+        level: (map['level'] as String?) ?? '',
+        recitalPiece: (map['recitalPiece'] as String?) ?? '',
+        lessonHistory: map['lessonHistory'] != null ? (map['lessonHistory'] as List<dynamic>).map((e) => LessonLog.fromMap(e as Map<String, dynamic>)).toList() : const [],
         progressNote: (map['progressNote'] as String?) ?? '',
       );
 }
@@ -352,6 +395,9 @@ class Student {
   final String notes;
   final List<String> scheduleDays; // e.g. ['T3', 'T5']
   final String scheduleSlot; // e.g. '18:00'
+  final String level;
+  final String recitalPiece;
+  final List<LessonLog> lessonHistory;
   final String progressNote; // e.g. 'Methode Rose bài 18'
   final List<AttendanceRecord> attendance;
   final List<CourseEnrollment> courses;

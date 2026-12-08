@@ -569,7 +569,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 final idx = _students.indexWhere((x) => x.id == s.id);
                                 if (idx >= 0) _students[idx] = updated;
                               });
-                              _persist();
+                              _persistAll();
                               Navigator.pop(ctx);
                               _showStudentDetailSheet(updated);
                             },
@@ -638,7 +638,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 final idx = _students.indexWhere((x) => x.id == s.id);
                                 if (idx >= 0) _students[idx] = updated;
                               });
-                              _persist();
+                              _persistAll();
                               if (ctx.mounted) Navigator.pop(ctx);
                               _showStudentDetailSheet(updated);
                             }
@@ -678,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       final idx = _students.indexWhere((x) => x.id == s.id);
                                       if (idx >= 0) _students[idx] = updated;
                                     });
-                                    _persist();
+                                    _persistAll();
                                     Navigator.pop(ctx);
                                     _showStudentDetailSheet(updated);
                                   },

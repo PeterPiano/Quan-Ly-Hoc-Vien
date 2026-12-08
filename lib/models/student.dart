@@ -420,11 +420,15 @@ class Student {
     this.notes = '',
     List<String>? scheduleDays,
     this.scheduleSlot = '',
+    this.level = '',
+    this.recitalPiece = '',
+    List<LessonLog>? lessonHistory,
     this.progressNote = '',
     List<AttendanceRecord>? attendance,
     required this.courses,
   })  : members = members ?? [fullName],
         scheduleDays = scheduleDays ?? const [],
+        lessonHistory = lessonHistory ?? const [],
         attendance = attendance ?? const [],
         memberProfiles = memberProfiles ?? (members ?? [fullName]).map((n) => MemberProfile(name: n, gender: gender)).toList();
 
@@ -489,6 +493,9 @@ class Student {
     String? notes,
     List<String>? scheduleDays,
     String? scheduleSlot,
+    String? level,
+    String? recitalPiece,
+    List<LessonLog>? lessonHistory,
     String? progressNote,
     List<AttendanceRecord>? attendance,
     List<CourseEnrollment>? courses,
@@ -511,6 +518,9 @@ class Student {
       notes: notes ?? this.notes,
       scheduleDays: scheduleDays ?? this.scheduleDays,
       scheduleSlot: scheduleSlot ?? this.scheduleSlot,
+      level: level ?? this.level,
+      recitalPiece: recitalPiece ?? this.recitalPiece,
+      lessonHistory: lessonHistory ?? this.lessonHistory,
       progressNote: progressNote ?? this.progressNote,
       attendance: attendance ?? this.attendance,
       courses: courses ?? this.courses,
@@ -535,6 +545,9 @@ class Student {
         'notes': notes,
         'scheduleDays': scheduleDays,
         'scheduleSlot': scheduleSlot,
+        'level': level,
+        'recitalPiece': recitalPiece,
+        'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
         'attendance': attendance.map((a) => a.toMap()).toList(),
         'courses': courses.map((c) => c.toMap()).toList(),
@@ -562,6 +575,13 @@ class Student {
             ? List<String>.from(map['scheduleDays'] as List<dynamic>)
             : const [],
         scheduleSlot: (map['scheduleSlot'] as String?) ?? '',
+        level: (map['level'] as String?) ?? '',
+        recitalPiece: (map['recitalPiece'] as String?) ?? '',
+        lessonHistory: map['lessonHistory'] != null
+            ? (map['lessonHistory'] as List<dynamic>)
+                .map((e) => LessonLog.fromMap(e as Map<String, dynamic>))
+                .toList()
+            : const [],
         progressNote: (map['progressNote'] as String?) ?? '',
         attendance: map['attendance'] != null
             ? (map['attendance'] as List<dynamic>)

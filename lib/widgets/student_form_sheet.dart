@@ -259,9 +259,13 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         groupName: groupName,
         members: members,
         phone: _phoneCtrl.text.trim(),
+        parentName: _parentNameCtrl.text.trim(),
+        parentPin: _parentPinCtrl.text.trim(),
         notes: _notesCtrl.text.trim(),
         scheduleDays: _scheduleDays.toList(),
         scheduleSlot: _slotCtrl.text.trim(),
+        level: _levelCtrl.text.trim(),
+        recitalPiece: _recitalCtrl.text.trim(),
         progressNote: _progressCtrl.text.trim(),
         courses: [
           CourseEnrollment(

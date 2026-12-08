@@ -18,6 +18,8 @@ class AppSettings {
   final String eventDate;
   final String eventLocation;
   final String eventImage;
+  final String eventDetails;
+  final String eventSponsorNote;
 
   const AppSettings({
     this.centerName = 'Hùng Music Academy',
@@ -35,6 +37,8 @@ class AppSettings {
     this.eventDate = '',
     this.eventLocation = '',
     this.eventImage = '',
+    this.eventDetails = '',
+    this.eventSponsorNote = '',
   });
 
   bool get hasBankConfig => bankAccount.trim().isNotEmpty;
@@ -56,6 +60,8 @@ class AppSettings {
     String? eventDate,
     String? eventLocation,
     String? eventImage,
+    String? eventDetails,
+    String? eventSponsorNote,
   }) {
     return AppSettings(
       centerName: centerName ?? this.centerName,
@@ -73,6 +79,8 @@ class AppSettings {
       eventDate: eventDate ?? this.eventDate,
       eventLocation: eventLocation ?? this.eventLocation,
       eventImage: eventImage ?? this.eventImage,
+      eventDetails: eventDetails ?? this.eventDetails,
+      eventSponsorNote: eventSponsorNote ?? this.eventSponsorNote,
     );
   }
 
@@ -91,6 +99,8 @@ class AppSettings {
       'eventDate': eventDate,
       'eventLocation': eventLocation,
       'eventImage': eventImage,
+      'eventDetails': eventDetails,
+      'eventSponsorNote': eventSponsorNote,
     };
     if (includeSecret) {
       m['googleSyncUrl'] = googleSyncUrl;
@@ -116,6 +126,8 @@ class AppSettings {
         eventDate: (map['eventDate'] as String?) ?? '',
         eventLocation: (map['eventLocation'] as String?) ?? '',
         eventImage: (map['eventImage'] as String?) ?? '',
+        eventDetails: (map['eventDetails'] as String?) ?? '',
+        eventSponsorNote: (map['eventSponsorNote'] as String?) ?? '',
       );
 }
 

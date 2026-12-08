@@ -190,6 +190,8 @@ class _HomeScreenState extends State<HomeScreen> {
     bool enabled = _settings.eventEnabled;
     final titleCtrl = TextEditingController(text: _settings.eventTitle);
     final locCtrl = TextEditingController(text: _settings.eventLocation);
+    final detailsCtrl = TextEditingController(text: _settings.eventDetails);
+    final sponsorCtrl = TextEditingController(text: _settings.eventSponsorNote);
     String imgData = _settings.eventImage;
     DateTime pickedDate = DateTime.now().add(const Duration(days: 14));
     TimeOfDay pickedTime = const TimeOfDay(hour: 18, minute: 0);
@@ -289,7 +291,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () async {
-                          final t = await showTimePicker(context: ctx, initialTime: pickedTime);
+                          final t = await showTimePicker(
+                            context: ctx,
+                            initialTime: pickedTime,
+                            builder: (c, child) => MediaQuery(
+                              data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+                              child: child!,
+                            ),
+                          );
                           if (t != null) setDState(() => pickedTime = t);
                         },
                         icon: const Icon(Icons.access_time, size: 15),
@@ -309,6 +318,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: detailsCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: '📋 Chi tiết chương trình',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: sponsorCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: '💝 Lời kêu gọi phụ huynh ủng hộ',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
               ],
             ),
           ),
@@ -325,6 +352,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     eventDate: iso,
                     eventLocation: locCtrl.text.trim(),
                     eventImage: imgData,
+                    eventDetails: detailsCtrl.text.trim(),
+                    eventSponsorNote: sponsorCtrl.text.trim(),
                   ),
                 );
               },

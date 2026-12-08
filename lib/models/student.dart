@@ -254,9 +254,6 @@ class MemberProfile {
     this.gender = 'female',
     this.birthDate = '',
     this.avatarData = '',
-    this.level = '',
-    this.recitalPiece = '',
-    List<LessonLog>? lessonHistory,
     this.progressNote = '',
   });
 
@@ -265,9 +262,6 @@ class MemberProfile {
     String? gender,
     String? birthDate,
     String? avatarData,
-    String? level,
-    String? recitalPiece,
-    List<LessonLog>? lessonHistory,
     String? progressNote,
   }) =>
       MemberProfile(
@@ -275,10 +269,7 @@ class MemberProfile {
         gender: gender ?? this.gender,
         birthDate: birthDate ?? this.birthDate,
         avatarData: avatarData ?? this.avatarData,
-        level: level ?? this.level,
-      recitalPiece: recitalPiece ?? this.recitalPiece,
-      lessonHistory: lessonHistory ?? this.lessonHistory,
-      progressNote: progressNote ?? this.progressNote,
+        progressNote: progressNote ?? this.progressNote,
       );
 
   Map<String, dynamic> toMap() => {
@@ -286,9 +277,6 @@ class MemberProfile {
         'gender': gender,
         'birthDate': birthDate,
         'avatarData': avatarData,
-        'level': level,
-        'recitalPiece': recitalPiece,
-        'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
       };
 
@@ -297,9 +285,6 @@ class MemberProfile {
         gender: (map['gender'] as String?) ?? 'female',
         birthDate: (map['birthDate'] as String?) ?? '',
         avatarData: (map['avatarData'] as String?) ?? '',
-        level: (map['level'] as String?) ?? '',
-        recitalPiece: (map['recitalPiece'] as String?) ?? '',
-        lessonHistory: map['lessonHistory'] != null ? (map['lessonHistory'] as List<dynamic>).map((e) => LessonLog.fromMap(e as Map<String, dynamic>)).toList() : const [],
         progressNote: (map['progressNote'] as String?) ?? '',
       );
 }

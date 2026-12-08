@@ -247,6 +247,10 @@ class MemberProfile {
   final String gender;
   final String birthDate;
   final String avatarData;
+  final String level;
+  final String recitalPiece;
+  final String teacherComment;
+  final List<LessonLog> lessonHistory;
   final String progressNote;
 
   MemberProfile({
@@ -254,14 +258,22 @@ class MemberProfile {
     this.gender = 'female',
     this.birthDate = '',
     this.avatarData = '',
+    this.level = '',
+    this.recitalPiece = '',
+    this.teacherComment = '',
+    List<LessonLog>? lessonHistory,
     this.progressNote = '',
-  });
+  }) : lessonHistory = lessonHistory ?? const [];
 
   MemberProfile copyWith({
     String? name,
     String? gender,
     String? birthDate,
     String? avatarData,
+    String? level,
+    String? recitalPiece,
+    String? teacherComment,
+    List<LessonLog>? lessonHistory,
     String? progressNote,
   }) =>
       MemberProfile(
@@ -269,6 +281,10 @@ class MemberProfile {
         gender: gender ?? this.gender,
         birthDate: birthDate ?? this.birthDate,
         avatarData: avatarData ?? this.avatarData,
+        level: level ?? this.level,
+        recitalPiece: recitalPiece ?? this.recitalPiece,
+        teacherComment: teacherComment ?? this.teacherComment,
+        lessonHistory: lessonHistory ?? this.lessonHistory,
         progressNote: progressNote ?? this.progressNote,
       );
 
@@ -277,6 +293,10 @@ class MemberProfile {
         'gender': gender,
         'birthDate': birthDate,
         'avatarData': avatarData,
+        'level': level,
+        'recitalPiece': recitalPiece,
+        'teacherComment': teacherComment,
+        'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
       };
 
@@ -285,6 +305,14 @@ class MemberProfile {
         gender: (map['gender'] as String?) ?? 'female',
         birthDate: (map['birthDate'] as String?) ?? '',
         avatarData: (map['avatarData'] as String?) ?? '',
+        level: (map['level'] as String?) ?? '',
+        recitalPiece: (map['recitalPiece'] as String?) ?? '',
+        teacherComment: (map['teacherComment'] as String?) ?? '',
+        lessonHistory: map['lessonHistory'] != null
+            ? (map['lessonHistory'] as List<dynamic>)
+                .map((e) => LessonLog.fromMap(e as Map<String, dynamic>))
+                .toList()
+            : const [],
         progressNote: (map['progressNote'] as String?) ?? '',
       );
 }
@@ -407,6 +435,7 @@ class Student {
     this.scheduleSlot = '',
     this.level = '',
     this.recitalPiece = '',
+    this.teacherComment = '',
     List<LessonLog>? lessonHistory,
     this.progressNote = '',
     List<AttendanceRecord>? attendance,
@@ -480,6 +509,7 @@ class Student {
     String? scheduleSlot,
     String? level,
     String? recitalPiece,
+    String? teacherComment,
     List<LessonLog>? lessonHistory,
     String? progressNote,
     List<AttendanceRecord>? attendance,
@@ -505,6 +535,7 @@ class Student {
       scheduleSlot: scheduleSlot ?? this.scheduleSlot,
       level: level ?? this.level,
       recitalPiece: recitalPiece ?? this.recitalPiece,
+      teacherComment: teacherComment ?? this.teacherComment,
       lessonHistory: lessonHistory ?? this.lessonHistory,
       progressNote: progressNote ?? this.progressNote,
       attendance: attendance ?? this.attendance,
@@ -532,6 +563,7 @@ class Student {
         'scheduleSlot': scheduleSlot,
         'level': level,
         'recitalPiece': recitalPiece,
+        'teacherComment': teacherComment,
         'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
         'attendance': attendance.map((a) => a.toMap()).toList(),
@@ -562,6 +594,7 @@ class Student {
         scheduleSlot: (map['scheduleSlot'] as String?) ?? '',
         level: (map['level'] as String?) ?? '',
         recitalPiece: (map['recitalPiece'] as String?) ?? '',
+        teacherComment: (map['teacherComment'] as String?) ?? '',
         lessonHistory: map['lessonHistory'] != null
             ? (map['lessonHistory'] as List<dynamic>)
                 .map((e) => LessonLog.fromMap(e as Map<String, dynamic>))

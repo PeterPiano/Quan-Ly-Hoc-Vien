@@ -13,6 +13,11 @@ class AppSettings {
   final String googleSyncKey;
   final String paymentPin;
   final String parentPortalUrl;
+  final bool eventEnabled;
+  final String eventTitle;
+  final String eventDate;
+  final String eventLocation;
+  final String eventImage;
 
   const AppSettings({
     this.centerName = 'Hùng Music Academy',
@@ -25,6 +30,11 @@ class AppSettings {
     this.googleSyncKey = '',
     this.paymentPin = '1234',
     this.parentPortalUrl = '',
+    this.eventEnabled = false,
+    this.eventTitle = '',
+    this.eventDate = '',
+    this.eventLocation = '',
+    this.eventImage = '',
   });
 
   bool get hasBankConfig => bankAccount.trim().isNotEmpty;
@@ -41,6 +51,11 @@ class AppSettings {
     String? googleSyncKey,
     String? paymentPin,
     String? parentPortalUrl,
+    bool? eventEnabled,
+    String? eventTitle,
+    String? eventDate,
+    String? eventLocation,
+    String? eventImage,
   }) {
     return AppSettings(
       centerName: centerName ?? this.centerName,
@@ -53,6 +68,11 @@ class AppSettings {
       googleSyncKey: googleSyncKey ?? this.googleSyncKey,
       paymentPin: paymentPin ?? this.paymentPin,
       parentPortalUrl: parentPortalUrl ?? this.parentPortalUrl,
+      eventEnabled: eventEnabled ?? this.eventEnabled,
+      eventTitle: eventTitle ?? this.eventTitle,
+      eventDate: eventDate ?? this.eventDate,
+      eventLocation: eventLocation ?? this.eventLocation,
+      eventImage: eventImage ?? this.eventImage,
     );
   }
 
@@ -66,6 +86,11 @@ class AppSettings {
       'bankOwner': bankOwner,
       'paymentPin': paymentPin,
       'parentPortalUrl': parentPortalUrl,
+      'eventEnabled': eventEnabled,
+      'eventTitle': eventTitle,
+      'eventDate': eventDate,
+      'eventLocation': eventLocation,
+      'eventImage': eventImage,
     };
     if (includeSecret) {
       m['googleSyncUrl'] = googleSyncUrl;
@@ -86,6 +111,11 @@ class AppSettings {
         googleSyncKey: (map['googleSyncKey'] as String?) ?? '',
         paymentPin: (map['paymentPin'] as String?) ?? '1234',
         parentPortalUrl: (map['parentPortalUrl'] as String?) ?? '',
+        eventEnabled: (map['eventEnabled'] as bool?) ?? false,
+        eventTitle: (map['eventTitle'] as String?) ?? '',
+        eventDate: (map['eventDate'] as String?) ?? '',
+        eventLocation: (map['eventLocation'] as String?) ?? '',
+        eventImage: (map['eventImage'] as String?) ?? '',
       );
 }
 

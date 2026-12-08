@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/student.dart';
 import '../services/custom_export_service.dart';
@@ -181,6 +183,165 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       setState(() => _syncStatus = res.ok ? 'connected' : 'error');
       if (!silent) _snack(res.message);
+    }
+  }
+
+  Future<void> _editEventDialog() async {
+    bool enabled = _settings.eventEnabled;
+    final titleCtrl = TextEditingController(text: _settings.eventTitle);
+    final locCtrl = TextEditingController(text: _settings.eventLocation);
+    String imgData = _settings.eventImage;
+    DateTime pickedDate = DateTime.now().add(const Duration(days: 14));
+    TimeOfDay pickedTime = const TimeOfDay(hour: 18, minute: 0);
+    if (_settings.eventDate.isNotEmpty) {
+      final parsed = DateTime.tryParse(_settings.eventDate);
+      if (parsed != null) {
+        pickedDate = parsed;
+        pickedTime = TimeOfDay(hour: parsed.hour, minute: parsed.minute);
+      }
+    }
+
+    final saved = await showDialog<AppSettings>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) => AlertDialog(
+          title: const Text('🎉 Sự kiện & Đếm ngược'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Hiển thị trên Cổng Phụ Huynh'),
+                  value: enabled,
+                  onChanged: (v) => setDState(() => enabled = v),
+                ),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: const Color(0xFFEDE9FE),
+                      backgroundImage: imgData.isNotEmpty
+                          ? MemoryImage(base64Decode(imgData.contains(',') ? imgData.split(',').last : imgData))
+                          : null,
+                      child: imgData.isEmpty ? const Text('🎉', style: TextStyle(fontSize: 20)) : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              try {
+                                final res = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+                                if (res == null || res.files.isEmpty || res.files.first.bytes == null) return;
+                                final codec = await ui.instantiateImageCodec(res.files.first.bytes!, targetWidth: 320);
+                                final frame = await codec.getNextFrame();
+                                final bd = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+                                if (bd != null) {
+                                  setDState(() => imgData = 'data:image/png;base64,${base64Encode(bd.buffer.asUint8List())}');
+                                }
+                              } catch (_) {}
+                            },
+                            icon: const Icon(Icons.photo, size: 16),
+                            label: const Text('Ảnh sự kiện', style: TextStyle(fontSize: 12)),
+                          ),
+                          if (imgData.isNotEmpty)
+                            TextButton(
+                              onPressed: () => setDState(() => imgData = ''),
+                              child: const Text('Xóa ảnh', style: TextStyle(fontSize: 12)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên sự kiện *',
+                    hintText: 'VD: Đêm Nhạc Tài Năng Nhí 2026',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final d = await showDatePicker(
+                            context: ctx,
+                            initialDate: pickedDate,
+                            firstDate: DateTime(2024),
+                            lastDate: DateTime(2035),
+                          );
+                          if (d != null) setDState(() => pickedDate = d);
+                        },
+                        icon: const Icon(Icons.calendar_today, size: 15),
+                        label: Text(DateFormat('dd/MM/yyyy').format(pickedDate), style: const TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final t = await showTimePicker(context: ctx, initialTime: pickedTime);
+                          if (t != null) setDState(() => pickedTime = t);
+                        },
+                        icon: const Icon(Icons.access_time, size: 15),
+                        label: Text(
+                          '${pickedTime.hour.toString().padLeft(2, '0')}:${pickedTime.minute.toString().padLeft(2, '0')}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: locCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Địa điểm (tùy chọn)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () {
+                final iso = '${DateFormat('yyyy-MM-dd').format(pickedDate)}T${pickedTime.hour.toString().padLeft(2, '0')}:${pickedTime.minute.toString().padLeft(2, '0')}';
+                Navigator.pop(
+                  ctx,
+                  _settings.copyWith(
+                    eventEnabled: enabled,
+                    eventTitle: titleCtrl.text.trim(),
+                    eventDate: iso,
+                    eventLocation: locCtrl.text.trim(),
+                    eventImage: imgData,
+                  ),
+                );
+              },
+              child: const Text('Lưu & Đồng bộ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved != null) {
+      setState(() => _settings = saved);
+      await _persistAll();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(saved.eventEnabled ? 'Đã lưu sự kiện & đồng bộ Cổng Phụ Huynh!' : 'Đã ẩn sự kiện.')),
+        );
+      }
     }
   }
 
@@ -461,7 +622,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (portalUrl.isNotEmpty) {
                               final sep = portalUrl.contains('?') ? '&' : '?';
                               final qp = <String>[
-                                if (apiUrl.isNotEmpty) 'api=${Uri.encodeComponent(apiUrl)}',
                                 'p=${Uri.encodeComponent(cleanP)}',
                                 'pin=${Uri.encodeComponent(effPin)}',
                               ].join('&');
@@ -543,6 +703,41 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 6),
+                  if (s.isGroup && s.memberProfiles.isNotEmpty) ...[
+                    ...s.memberProfiles.map(
+                      (m) => Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFCCFBF1)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${m.name}${m.level.isNotEmpty ? '  •  🎓 ${m.level}' : ''}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                            ),
+                            Text(
+                              '🎹 Bài đang học: ${m.progressNote.isNotEmpty ? m.progressNote : 'Chưa cập nhật'}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            Text(
+                              '🏆 Dự thi cuối năm: ${m.recitalPiece.isNotEmpty ? m.recitalPiece : 'Chưa chọn'}',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+                            ),
+                            if (m.teacherComment.isNotEmpty)
+                              Text(
+                                '💬 Nhận xét GV: ${m.teacherComment}',
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF1E40AF)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ] else ...[
                   Text(
                     '🎹 Bài học hiện tại: ${s.progressNote.isNotEmpty ? s.progressNote : 'Chưa cập nhật'}',
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
@@ -556,6 +751,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Color(0xFF92400E),
                     ),
                   ),
+                  if (s.teacherComment.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '💬 Nhận xét GV: ${s.teacherComment}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF1E40AF),
+                      ),
+                    ),
+                  ],
+                  ],
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -2061,6 +2267,20 @@ class _HomeScreenState extends State<HomeScreen> {
             subtitle: const Text('Thêm nhanh học viên từ .docx, .xlsx, .txt'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _importFromFile,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.celebration, color: Colors.deepPurple),
+            title: const Text('Sự kiện sắp tới & Đếm ngược (Cổng PH)'),
+            subtitle: Text(
+              _settings.eventEnabled && _settings.eventTitle.isNotEmpty
+                  ? '${_settings.eventTitle} (${_settings.eventDate.replaceAll('T', ' ')})'
+                  : 'Tạo sự kiện, ảnh đại diện & đồng hồ đếm ngược cho phụ huynh',
+            ),
+            trailing: const Icon(Icons.edit),
+            onTap: _editEventDialog,
           ),
         ),
         const SizedBox(height: 8),

@@ -43,6 +43,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
   late final TextEditingController _levelCtrl;
   late final TextEditingController _recitalCtrl;
   late final TextEditingController _progressCtrl;
+  late final TextEditingController _teacherCommentCtrl;
   late Set<String> _scheduleDays;
   static const _allDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   late final TextEditingController _courseCtrl;
@@ -75,9 +76,14 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     );
     _nameCtrl = TextEditingController(text: e?.fullName ?? '');
     _phoneCtrl = TextEditingController(text: e?.phone ?? '');
+    _parentNameCtrl = TextEditingController(text: e?.parentName ?? '');
+    _parentPinCtrl = TextEditingController(text: e?.parentPin ?? '');
     _notesCtrl = TextEditingController(text: e?.notes ?? '');
     _slotCtrl = TextEditingController(text: e?.scheduleSlot ?? '');
+    _levelCtrl = TextEditingController(text: e?.level ?? '');
+    _recitalCtrl = TextEditingController(text: e?.recitalPiece ?? '');
     _progressCtrl = TextEditingController(text: e?.progressNote ?? '');
+    _teacherCommentCtrl = TextEditingController(text: e?.teacherComment ?? '');
     _scheduleDays = Set<String>.from(e?.scheduleDays ?? const []);
     _courseCtrl = TextEditingController(
       text: currentCourse?.courseName ?? 'Piano Cơ Bản – Khóa 1',
@@ -145,6 +151,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _levelCtrl.dispose();
     _recitalCtrl.dispose();
     _progressCtrl.dispose();
+    _teacherCommentCtrl.dispose();
     _courseCtrl.dispose();
     _feeCtrl.dispose();
     _reminderCtrl.dispose();
@@ -238,6 +245,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           level: _levelCtrl.text.trim(),
           recitalPiece: _recitalCtrl.text.trim(),
           progressNote: _progressCtrl.text.trim(),
+        teacherComment: _teacherCommentCtrl.text.trim(),
+          teacherComment: _teacherCommentCtrl.text.trim(),
           courses: existingCourses,
         ),
       );
@@ -267,6 +276,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         level: _levelCtrl.text.trim(),
         recitalPiece: _recitalCtrl.text.trim(),
         progressNote: _progressCtrl.text.trim(),
+        teacherComment: _teacherCommentCtrl.text.trim(),
         courses: [
           CourseEnrollment(
             id: 'c_$nowMs',
@@ -705,8 +715,18 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
               TextFormField(
                 controller: _progressCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Tiến độ giáo trình / Bài đang học',
+                  labelText: 'Bài học hiện tại / Tiến độ giáo trình',
                   hintText: 'Ví dụ: Methode Rose bài 18, Đệm Thánh ca',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _teacherCommentCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: '💬 Nhận xét / Đánh giá của giáo viên (hiện Cổng PH)',
+                  hintText: 'VD: Tập trung tốt, giữ nhịp vững...',
                   border: OutlineInputBorder(),
                 ),
               ),

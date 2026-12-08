@@ -67,9 +67,29 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _birthDate = e?.birthDate ?? '';
     _avatarData = e?.avatarData ?? '';
     _isDropped = e?.isDropped ?? false;
-    _memberProfiles = (e != null && e.memberProfiles.isNotEmpty)
+    String parseGroupRecital(String groupRec, String mName) {
+      if (groupRec.isEmpty || mName.isEmpty) return '';
+      final low = mName.trim().toLowerCase();
+      for (final part in groupRec.split(RegExp(r'[•;\n]+'))) {
+        final idx = part.indexOf(':');
+        if (idx > 0) {
+          final left = part.substring(0, idx).trim().toLowerCase();
+          if (left == low || left.contains(low) || low.contains(left)) {
+            return part.substring(idx + 1).trim();
+          }
+        }
+      }
+      return '';
+    }
+    final rawProfiles = (e != null && e.memberProfiles.isNotEmpty)
         ? List<MemberProfile>.from(e.memberProfiles)
-        : (e != null ? e.members.map((n) => MemberProfile(name: n, gender: e.gender)).toList() : []);
+        : (e != null ? e.members.map((n) => MemberProfile(name: n, gender: e.gender)).toList() : <MemberProfile>[]);
+    _memberProfiles = (e != null && e.isGroup)
+        ? rawProfiles.map((mp) {
+            final rp = mp.recitalPiece.isNotEmpty ? mp.recitalPiece : parseGroupRecital(e.recitalPiece, mp.name);
+            return mp.copyWith(recitalPiece: rp);
+          }).toList()
+        : rawProfiles;
     _groupNameCtrl = TextEditingController(text: e?.groupName ?? '');
     _membersCtrl = TextEditingController(
       text: (e != null && e.isGroup) ? e.members.join('\n') : '',
@@ -678,6 +698,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                 ),
               ),
               const SizedBox(height: 10),
+              if (!_isGroup) ...[
               TextFormField(
                 controller: _levelCtrl,
                 decoration: const InputDecoration(
@@ -729,6 +750,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              ],
               const SizedBox(height: 10),
               const Text('Lịch học trong tuần:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),

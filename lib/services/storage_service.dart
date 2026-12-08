@@ -20,10 +20,12 @@ class AppSettings {
   final String eventImage;
   final String eventDetails;
   final String eventSponsorNote;
+  final String portalTheme;
+  final List<Map<String, dynamic>> eventSponsors;
 
   const AppSettings({
     this.centerName = 'Hùng Music Academy',
-    this.centerSubtitle = 'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
+    this.centerSubtitle = 'Học Hôm Nay Tỏa Sáng Ngày Mai',
     this.defaultReminderDays = 5,
     this.bankCode = 'VCB',
     this.bankAccount = '',
@@ -39,6 +41,8 @@ class AppSettings {
     this.eventImage = '',
     this.eventDetails = '',
     this.eventSponsorNote = '',
+    this.portalTheme = 'none',
+    this.eventSponsors = const [],
   });
 
   bool get hasBankConfig => bankAccount.trim().isNotEmpty;
@@ -62,6 +66,8 @@ class AppSettings {
     String? eventImage,
     String? eventDetails,
     String? eventSponsorNote,
+    String? portalTheme,
+    List<Map<String, dynamic>>? eventSponsors,
   }) {
     return AppSettings(
       centerName: centerName ?? this.centerName,
@@ -81,6 +87,8 @@ class AppSettings {
       eventImage: eventImage ?? this.eventImage,
       eventDetails: eventDetails ?? this.eventDetails,
       eventSponsorNote: eventSponsorNote ?? this.eventSponsorNote,
+      portalTheme: portalTheme ?? this.portalTheme,
+      eventSponsors: eventSponsors ?? this.eventSponsors,
     );
   }
 
@@ -101,6 +109,8 @@ class AppSettings {
       'eventImage': eventImage,
       'eventDetails': eventDetails,
       'eventSponsorNote': eventSponsorNote,
+      'portalTheme': portalTheme,
+      'eventSponsors': eventSponsors,
     };
     if (includeSecret) {
       m['googleSyncUrl'] = googleSyncUrl;
@@ -112,7 +122,7 @@ class AppSettings {
   factory AppSettings.fromMap(Map<String, dynamic> map) => AppSettings(
         centerName: (map['centerName'] as String?) ?? 'Hùng Music Academy',
         centerSubtitle: (map['centerSubtitle'] as String?) ??
-            'Trung tâm Âm nhạc & Đào tạo Nhạc cụ',
+            'Học Hôm Nay Tỏa Sáng Ngày Mai',
         defaultReminderDays: (map['defaultReminderDays'] as int?) ?? 5,
         bankCode: (map['bankCode'] as String?) ?? 'VCB',
         bankAccount: (map['bankAccount'] as String?) ?? '',
@@ -128,6 +138,12 @@ class AppSettings {
         eventImage: (map['eventImage'] as String?) ?? '',
         eventDetails: (map['eventDetails'] as String?) ?? '',
         eventSponsorNote: (map['eventSponsorNote'] as String?) ?? '',
+        portalTheme: (map['portalTheme'] as String?) ?? 'none',
+        eventSponsors: map['eventSponsors'] is List
+            ? (map['eventSponsors'] as List)
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList()
+            : const [],
       );
 }
 

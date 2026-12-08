@@ -186,12 +186,120 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _memberRecitalFallback(String groupRecital, String memberName) {
+    if (groupRecital.isEmpty || memberName.isEmpty) return '';
+    final low = memberName.trim().toLowerCase();
+    for (final part in groupRecital.split(RegExp(r'[•;\n]+'))) {
+      final idx = part.indexOf(':');
+      if (idx > 0) {
+        final left = part.substring(0, idx).trim().toLowerCase();
+        if (left == low || left.contains(low) || low.contains(left)) {
+          return part.substring(idx + 1).trim();
+        }
+      }
+    }
+    return '';
+  }
+
+  void _openAllParentLogsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (_, ctrl) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.visibility, color: Color(0xFF2563EB)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Toàn bộ lịch sử phụ huynh đăng nhập (${_parentLoginLogs.length})',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _parentLoginLogs.isEmpty
+                  ? const Center(child: Text('Chưa có lượt đăng nhập nào.'))
+                  : ListView.builder(
+                      controller: ctrl,
+                      padding: const EdgeInsets.all(12),
+                      itemCount: _parentLoginLogs.length,
+                      itemBuilder: (_, i) {
+                        final l = _parentLoginLogs[i];
+                        final rawPhone = (l['phone'] ?? '').toString();
+                        final dispPhone = (rawPhone.length == 9 && !rawPhone.startsWith('0'))
+                            ? '0$rawPhone'
+                            : rawPhone;
+                        return Card(
+                          child: ListTile(
+                            dense: true,
+                            leading: CircleAvatar(
+                              radius: 14,
+                              backgroundColor: const Color(0xFFDBEAFE),
+                              child: Text(
+                                '${i + 1}',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
+                              ),
+                            ),
+                            title: Text(
+                              '${l['studentName'] ?? ''}${(l['parentName'] ?? '').toString().isNotEmpty ? ' (${l['parentName']})' : ''}',
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                            ),
+                            subtitle: Text(
+                              '📱 $dispPhone • ${l['device'] ?? ''}',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            trailing: Text(
+                              '${l['at'] ?? ''}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                                color: Color(0xFF1D4ED8),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _editEventDialog() async {
     bool enabled = _settings.eventEnabled;
     final titleCtrl = TextEditingController(text: _settings.eventTitle);
     final locCtrl = TextEditingController(text: _settings.eventLocation);
     final detailsCtrl = TextEditingController(text: _settings.eventDetails);
     final sponsorCtrl = TextEditingController(text: _settings.eventSponsorNote);
+    String portalTheme = _settings.portalTheme;
+    final sponsors = List<Map<String, dynamic>>.from(
+      _settings.eventSponsors.map((e) => Map<String, dynamic>.from(e)),
+    );
+    final spNameCtrl = TextEditingController();
+    final spAmtCtrl = TextEditingController();
+    final spGiftCtrl = TextEditingController();
     String imgData = _settings.eventImage;
     DateTime pickedDate = DateTime.now().add(const Duration(days: 14));
     TimeOfDay pickedTime = const TimeOfDay(hour: 18, minute: 0);
@@ -336,6 +444,112 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: ['none', 'winter', 'spring'].contains(portalTheme) ? portalTheme : 'none',
+                  decoration: const InputDecoration(
+                    labelText: '🎨 Hiệu ứng mùa Cổng Phụ Huynh',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'none', child: Text('Mặc định')),
+                    DropdownMenuItem(value: 'winter', child: Text('🎅 Mùa Đông – Noel & Tuyết rơi')),
+                    DropdownMenuItem(value: 'spring', child: Text('🌸 Mùa Xuân – Hoa mai & Hoa đào')),
+                  ],
+                  onChanged: (v) => setDState(() => portalTheme = v ?? 'none'),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '🏆 Bảng Vàng ủng hộ (${sponsors.length} phụ huynh)',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: spNameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên phụ huynh ủng hộ',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: spAmtCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Số tiền (VNĐ)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: TextField(
+                        controller: spGiftCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Quà tặng / Ghi chú',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      final nm = spNameCtrl.text.trim();
+                      if (nm.isEmpty) return;
+                      final amt = int.tryParse(spAmtCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                      setDState(() {
+                        sponsors.add({
+                          'id': 'sp_${DateTime.now().millisecondsSinceEpoch}',
+                          'name': nm,
+                          'amount': amt,
+                          'giftNote': spGiftCtrl.text.trim(),
+                        });
+                        spNameCtrl.clear();
+                        spAmtCtrl.clear();
+                        spGiftCtrl.clear();
+                      });
+                    },
+                    icon: const Icon(Icons.add, size: 15),
+                    label: const Text('Thêm ủng hộ', style: TextStyle(fontSize: 12)),
+                  ),
+                ),
+                ...sponsors.asMap().entries.map(
+                      (entry) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '${entry.key + 1}. ${entry.value['name'] ?? ''}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          [
+                            if (((entry.value['amount'] as num?) ?? 0) > 0)
+                              '${NumberFormat('#,###', 'vi_VN').format(entry.value['amount'])} đ',
+                            if ((entry.value['giftNote'] ?? '').toString().isNotEmpty)
+                              '${entry.value['giftNote']}',
+                          ].join(' • '),
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.close, size: 16, color: Colors.red),
+                          onPressed: () => setDState(() => sponsors.removeAt(entry.key)),
+                        ),
+                      ),
+                    ),
               ],
             ),
           ),
@@ -354,6 +568,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     eventImage: imgData,
                     eventDetails: detailsCtrl.text.trim(),
                     eventSponsorNote: sponsorCtrl.text.trim(),
+                    portalTheme: portalTheme,
+                    eventSponsors: sponsors,
                   ),
                 );
               },
@@ -582,7 +798,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 int loginCount = 0;
                 String lastLoginAt = '';
                 for (final ph in phoneList) {
-                  final st = _parentLoginStats[ph] as Map<String, dynamic>?;
+                  final noZero = ph.startsWith('0') ? ph.substring(1) : ph;
+                  final st = (_parentLoginStats[ph] ?? _parentLoginStats[noZero]) as Map<String, dynamic>?;
                   if (st != null) {
                     loginCount += (st['count'] as int?) ?? 0;
                     final la = (st['lastAt'] as String?) ?? '';
@@ -754,7 +971,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: const TextStyle(fontSize: 12),
                             ),
                             Text(
-                              '🏆 Dự thi cuối năm: ${m.recitalPiece.isNotEmpty ? m.recitalPiece : 'Chưa chọn'}',
+                              '🏆 Dự thi cuối năm: ${(m.recitalPiece.isNotEmpty ? m.recitalPiece : _memberRecitalFallback(s.recitalPiece, m.name)).isNotEmpty ? (m.recitalPiece.isNotEmpty ? m.recitalPiece : _memberRecitalFallback(s.recitalPiece, m.name)) : 'Chưa chọn'}',
                               style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
                             ),
                             if (m.teacherComment.isNotEmpty)
@@ -2277,9 +2494,37 @@ class _HomeScreenState extends State<HomeScreen> {
               final (s, list, logs) =
                   await ReportBackupService.restoreBackupFromDriveOrDevice();
               if (list == null) return;
+              final prevById = {for (final x in _students) x.id: x};
+              final prevByName = {for (final x in _students) x.fullName.trim().toLowerCase(): x};
+              final mergedList = list.map((ns) {
+                final old = prevById[ns.id] ?? prevByName[ns.fullName.trim().toLowerCase()];
+                if (old == null) return ns;
+                final mergedProfiles = ns.memberProfiles.map((mp) {
+                  final omp = old.memberProfiles.where(
+                    (x) => x.name.trim().toLowerCase() == mp.name.trim().toLowerCase(),
+                  );
+                  if (omp.isEmpty) return mp;
+                  final prevMp = omp.first;
+                  return mp.copyWith(
+                    avatarData: mp.avatarData.isNotEmpty ? mp.avatarData : prevMp.avatarData,
+                    birthDate: mp.birthDate.isNotEmpty ? mp.birthDate : prevMp.birthDate,
+                  );
+                }).toList();
+                return ns.copyWith(
+                  avatarData: ns.avatarData.isNotEmpty ? ns.avatarData : old.avatarData,
+                  birthDate: ns.birthDate.isNotEmpty ? ns.birthDate : old.birthDate,
+                  memberProfiles: mergedProfiles,
+                );
+              }).toList();
               setState(() {
-                if (s != null) _settings = s;
-                _students = list;
+                if (s != null) {
+                  _settings = s.copyWith(
+                    googleSyncUrl: s.googleSyncUrl.isNotEmpty ? s.googleSyncUrl : _settings.googleSyncUrl,
+                    googleSyncKey: s.googleSyncKey.isNotEmpty ? s.googleSyncKey : _settings.googleSyncKey,
+                    parentPortalUrl: s.parentPortalUrl.isNotEmpty ? s.parentPortalUrl : _settings.parentPortalUrl,
+                  );
+                }
+                _students = mergedList;
                 if (logs != null) _holidayLogs = logs;
               });
               await _storage.saveSettings(_settings);
@@ -2338,9 +2583,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Text(
-          'Lịch sử phụ huynh đăng nhập Cổng PH (${_parentLoginLogs.length})',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                'Lịch sử phụ huynh đăng nhập Cổng PH (${_parentLoginLogs.length})',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (_parentLoginLogs.isNotEmpty)
+              TextButton(
+                onPressed: _openAllParentLogsSheet,
+                child: const Text('Xem tất cả'),
+              ),
+          ],
         ),
         if (_parentLoginLogs.isEmpty)
           const Padding(
@@ -2351,7 +2608,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           )
         else
-          ..._parentLoginLogs.take(15).map(
+          ..._parentLoginLogs.take(8).map(
                 (l) => Card(
                   child: ListTile(
                     dense: true,
@@ -2361,7 +2618,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                     subtitle: Text(
-                      '📱 ${l['phone'] ?? ''} • ${l['device'] ?? ''}',
+                      '📱 ${((l['phone'] ?? '').toString().length == 9 && !(l['phone'] ?? '').toString().startsWith('0')) ? '0${l['phone']}' : (l['phone'] ?? '')} • ${l['device'] ?? ''}',
                       style: const TextStyle(fontSize: 11.5),
                     ),
                     trailing: Text(

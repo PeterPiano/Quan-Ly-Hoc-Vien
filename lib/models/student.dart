@@ -214,6 +214,53 @@ class CourseEnrollment {
   }
 }
 
+class MemberProfile {
+  final String name;
+  final String gender;
+  final String birthDate;
+  final String avatarData;
+  final String progressNote;
+
+  MemberProfile({
+    required this.name,
+    this.gender = 'female',
+    this.birthDate = '',
+    this.avatarData = '',
+    this.progressNote = '',
+  });
+
+  MemberProfile copyWith({
+    String? name,
+    String? gender,
+    String? birthDate,
+    String? avatarData,
+    String? progressNote,
+  }) =>
+      MemberProfile(
+        name: name ?? this.name,
+        gender: gender ?? this.gender,
+        birthDate: birthDate ?? this.birthDate,
+        avatarData: avatarData ?? this.avatarData,
+        progressNote: progressNote ?? this.progressNote,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'name': name,
+        'gender': gender,
+        'birthDate': birthDate,
+        'avatarData': avatarData,
+        'progressNote': progressNote,
+      };
+
+  factory MemberProfile.fromMap(Map<String, dynamic> map) => MemberProfile(
+        name: (map['name'] as String?) ?? '',
+        gender: (map['gender'] as String?) ?? 'female',
+        birthDate: (map['birthDate'] as String?) ?? '',
+        avatarData: (map['avatarData'] as String?) ?? '',
+        progressNote: (map['progressNote'] as String?) ?? '',
+      );
+}
+
 class PaymentTransaction {
   final String id;
   final String date;
@@ -294,10 +341,14 @@ class Student {
   final String groupName;
   final List<String> members;
   final String phone;
+  final String parentName;
+  final String parentPin;
   final String parentTitle;
   final String gender; // 'male' | 'female'
   final String birthDate; // YYYY-MM-DD
   final String avatarData; // base64 or data URI
+  final bool isDropped;
+  final List<MemberProfile> memberProfiles;
   final String notes;
   final List<String> scheduleDays; // e.g. ['T3', 'T5']
   final String scheduleSlot; // e.g. '18:00'
@@ -312,10 +363,14 @@ class Student {
     this.groupName = '',
     List<String>? members,
     this.phone = '',
+    this.parentName = '',
+    this.parentPin = '',
     this.parentTitle = 'chị',
     this.gender = 'female',
     this.birthDate = '',
     this.avatarData = '',
+    this.isDropped = false,
+    List<MemberProfile>? memberProfiles,
     this.notes = '',
     List<String>? scheduleDays,
     this.scheduleSlot = '',
@@ -324,7 +379,8 @@ class Student {
     required this.courses,
   })  : members = members ?? [fullName],
         scheduleDays = scheduleDays ?? const [],
-        attendance = attendance ?? const [];
+        attendance = attendance ?? const [],
+        memberProfiles = memberProfiles ?? (members ?? [fullName]).map((n) => MemberProfile(name: n, gender: gender)).toList();
 
   static DateTime dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
 
@@ -376,10 +432,14 @@ class Student {
     String? groupName,
     List<String>? members,
     String? phone,
+    String? parentName,
+    String? parentPin,
     String? parentTitle,
     String? gender,
     String? birthDate,
     String? avatarData,
+    bool? isDropped,
+    List<MemberProfile>? memberProfiles,
     String? notes,
     List<String>? scheduleDays,
     String? scheduleSlot,
@@ -394,10 +454,14 @@ class Student {
       groupName: groupName ?? this.groupName,
       members: members ?? this.members,
       phone: phone ?? this.phone,
+      parentName: parentName ?? this.parentName,
+      parentPin: parentPin ?? this.parentPin,
       parentTitle: parentTitle ?? this.parentTitle,
       gender: gender ?? this.gender,
       birthDate: birthDate ?? this.birthDate,
       avatarData: avatarData ?? this.avatarData,
+      isDropped: isDropped ?? this.isDropped,
+      memberProfiles: memberProfiles ?? this.memberProfiles,
       notes: notes ?? this.notes,
       scheduleDays: scheduleDays ?? this.scheduleDays,
       scheduleSlot: scheduleSlot ?? this.scheduleSlot,
@@ -414,10 +478,14 @@ class Student {
         'groupName': groupName,
         'members': members,
         'phone': phone,
+        'parentName': parentName,
+        'parentPin': parentPin,
         'parentTitle': parentTitle,
         'gender': gender,
         'birthDate': birthDate,
         'avatarData': avatarData,
+        'isDropped': isDropped,
+        'memberProfiles': memberProfiles.map((m) => m.toMap()).toList(),
         'notes': notes,
         'scheduleDays': scheduleDays,
         'scheduleSlot': scheduleSlot,
@@ -435,10 +503,14 @@ class Student {
             ? List<String>.from(map['members'] as List<dynamic>)
             : [map['fullName'] as String],
         phone: (map['phone'] as String?) ?? '',
+        parentName: (map['parentName'] as String?) ?? '',
+        parentPin: (map['parentPin'] as String?) ?? '',
         parentTitle: (map['parentTitle'] as String?) ?? 'chị',
         gender: (map['gender'] as String?) ?? 'female',
         birthDate: (map['birthDate'] as String?) ?? '',
         avatarData: (map['avatarData'] as String?) ?? '',
+        isDropped: (map['isDropped'] as bool?) ?? false,
+        memberProfiles: map['memberProfiles'] != null ? (map['memberProfiles'] as List<dynamic>).map((e) => MemberProfile.fromMap(e as Map<String, dynamic>)).toList() : null,
         notes: (map['notes'] as String?) ?? '',
         scheduleDays: map['scheduleDays'] != null
             ? List<String>.from(map['scheduleDays'] as List<dynamic>)

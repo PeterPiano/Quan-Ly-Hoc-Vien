@@ -9,11 +9,15 @@ import '../models/student.dart';
 class StudentFormSheet extends StatefulWidget {
   final Student? existing;
   final int defaultReminderDays;
+  final List<Student> availableSingleStudents;
+  final void Function(String mergedStudentId)? onMergedStudent;
 
   const StudentFormSheet({
     super.key,
     this.existing,
     this.defaultReminderDays = 5,
+    this.availableSingleStudents = const [],
+    this.onMergedStudent,
   });
 
   @override
@@ -26,10 +30,14 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
   late String _gender;
   late String _birthDate;
   late String _avatarData;
+  late bool _isDropped;
+  late List<MemberProfile> _memberProfiles;
   late final TextEditingController _groupNameCtrl;
   late final TextEditingController _membersCtrl;
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
+  late final TextEditingController _parentNameCtrl;
+  late final TextEditingController _parentPinCtrl;
   late final TextEditingController _notesCtrl;
   late final TextEditingController _slotCtrl;
   late final TextEditingController _progressCtrl;
@@ -55,6 +63,10 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _gender = e?.gender ?? 'female';
     _birthDate = e?.birthDate ?? '';
     _avatarData = e?.avatarData ?? '';
+    _isDropped = e?.isDropped ?? false;
+    _memberProfiles = (e != null && e.memberProfiles.isNotEmpty)
+        ? List<MemberProfile>.from(e.memberProfiles)
+        : (e != null ? e.members.map((n) => MemberProfile(name: n, gender: e.gender)).toList() : []);
     _groupNameCtrl = TextEditingController(text: e?.groupName ?? '');
     _membersCtrl = TextEditingController(
       text: (e != null && e.isGroup) ? e.members.join('\n') : '',
@@ -124,6 +136,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _membersCtrl.dispose();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
+    _parentNameCtrl.dispose();
+    _parentPinCtrl.dispose();
     _notesCtrl.dispose();
     _slotCtrl.dispose();
     _progressCtrl.dispose();
@@ -140,12 +154,19 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     String fullName;
     String groupName = '';
 
+    List<MemberProfile> finalProfiles;
     if (_isGroup) {
-      members = _membersCtrl.text
-          .split(RegExp(r'[\n,•]+'))
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
+      if (_memberProfiles.isNotEmpty) {
+        finalProfiles = _memberProfiles.where((m) => m.name.trim().isNotEmpty).toList();
+        members = finalProfiles.map((m) => m.name.trim()).toList();
+      } else {
+        members = _membersCtrl.text
+            .split(RegExp(r'[\n,•]+'))
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        finalProfiles = members.map((n) => MemberProfile(name: n)).toList();
+      }
       if (members.isEmpty) return;
       fullName = members.join(' • ');
       groupName = _groupNameCtrl.text.trim().isNotEmpty
@@ -155,6 +176,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
       fullName = _nameCtrl.text.trim();
       if (fullName.isEmpty) return;
       members = [fullName];
+      finalProfiles = [MemberProfile(name: fullName, gender: _gender, birthDate: _birthDate, avatarData: _avatarData, progressNote: _progressCtrl.text.trim())];
     }
 
     final fee =
@@ -197,13 +219,15 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           fullName: fullName,
           isGroup: _isGroup,
           gender: _gender,
-        birthDate: _birthDate,
-        avatarData: _avatarData,
           birthDate: _birthDate,
           avatarData: _avatarData,
+          isDropped: _isDropped,
+          memberProfiles: finalProfiles,
           groupName: groupName,
           members: members,
           phone: _phoneCtrl.text.trim(),
+          parentName: _parentNameCtrl.text.trim(),
+          parentPin: _parentPinCtrl.text.trim(),
           notes: _notesCtrl.text.trim(),
           scheduleDays: _scheduleDays.toList(),
           scheduleSlot: _slotCtrl.text.trim(),
@@ -224,6 +248,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         gender: _gender,
         birthDate: _birthDate,
         avatarData: _avatarData,
+        isDropped: _isDropped,
+        memberProfiles: finalProfiles,
         groupName: groupName,
         members: members,
         phone: _phoneCtrl.text.trim(),
@@ -288,6 +314,13 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                   });
                 },
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Đã nghỉ học (ngừng theo học)'),
+                subtitle: const Text('Ẩn khỏi lịch nhắc học phí và lịch học hằng tuần'),
+                value: _isDropped,
+                onChanged: (v) => setState(() => _isDropped = v),
+              ),
               if (_isGroup) ...[
                 TextFormField(
                   controller: _groupNameCtrl,
@@ -298,16 +331,200 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                TextFormField(
-                  controller: _membersCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Các thành viên (mỗi dòng 1 em) *',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (_isGroup && (v == null || v.trim().isEmpty))
-                      ? 'Nhập ít nhất 1 thành viên'
-                      : null,
+                const Text(
+                  'Thành viên trong nhóm (chỉnh sửa riêng từng em):',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                ..._memberProfiles.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final m = entry.value;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        backgroundColor: m.gender == 'male'
+                            ? Colors.blue.shade100
+                            : Colors.pink.shade100,
+                        child: Icon(
+                          m.gender == 'male' ? Icons.boy : Icons.girl,
+                          color: m.gender == 'male'
+                              ? Colors.blue.shade800
+                              : Colors.pink.shade700,
+                        ),
+                      ),
+                      title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                        '${m.gender == "male" ? "Nam" : "Nữ"}${m.birthDate.isNotEmpty ? " • Sinh ${m.birthDate.split("-").reversed.join("/")}" : ""}',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            onPressed: () async {
+                              final nameC = TextEditingController(text: m.name);
+                              final progC = TextEditingController(text: m.progressNote);
+                              String g = m.gender;
+                              String bd = m.birthDate;
+                              final updated = await showDialog<MemberProfile>(
+                                context: context,
+                                builder: (ctx) => StatefulBuilder(
+                                  builder: (ctx, setM) => AlertDialog(
+                                    title: const Text('Sửa thành viên trong nhóm'),
+                                    content: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          TextField(
+                                            controller: nameC,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Họ và tên',
+                                              border: OutlineInputBorder(),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            children: [
+                                              ChoiceChip(
+                                                label: const Text('Nam'),
+                                                selected: g == 'male',
+                                                onSelected: (_) => setM(() => g = 'male'),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              ChoiceChip(
+                                                label: const Text('Nữ'),
+                                                selected: g == 'female',
+                                                onSelected: (_) => setM(() => g = 'female'),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 8),
+                                          OutlinedButton.icon(
+                                            onPressed: () async {
+                                              final p = await showDatePicker(
+                                                context: ctx,
+                                                initialDate: DateTime.tryParse(bd) ?? DateTime(2015, 1, 1),
+                                                firstDate: DateTime(1950),
+                                                lastDate: DateTime.now(),
+                                              );
+                                              if (p != null) {
+                                                setM(() => bd = '${p.year}-${p.month.toString().padLeft(2, "0")}-${p.day.toString().padLeft(2, "0")}');
+                                              }
+                                            },
+                                            icon: const Icon(Icons.cake_outlined, size: 16),
+                                            label: Text('Ngày sinh: ${_fmtBirthVN(bd)}'),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          TextField(
+                                            controller: progC,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Tiến độ học riêng',
+                                              border: OutlineInputBorder(),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+                                      FilledButton(
+                                        onPressed: () => Navigator.pop(
+                                          ctx,
+                                          m.copyWith(
+                                            name: nameC.text.trim(),
+                                            gender: g,
+                                            birthDate: bd,
+                                            progressNote: progC.text.trim(),
+                                          ),
+                                        ),
+                                        child: const Text('Lưu'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              if (updated != null && updated.name.isNotEmpty) {
+                                setState(() => _memberProfiles[idx] = updated);
+                              }
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                            onPressed: () => setState(() => _memberProfiles.removeAt(idx)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final nameC = TextEditingController();
+                        final added = await showDialog<String>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Thêm thành viên mới'),
+                            content: TextField(
+                              controller: nameC,
+                              autofocus: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Họ và tên thành viên',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, nameC.text.trim()),
+                                child: const Text('Thêm'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (added != null && added.isNotEmpty) {
+                          setState(() => _memberProfiles.add(MemberProfile(name: added)));
+                        }
+                      },
+                      icon: const Icon(Icons.person_add, size: 16),
+                      label: const Text('+ Thành viên mới'),
+                    ),
+                    if (widget.availableSingleStudents.isNotEmpty)
+                      FilledButton.tonalIcon(
+                        onPressed: () async {
+                          final picked = await showDialog<Student>(
+                            context: context,
+                            builder: (ctx) => SimpleDialog(
+                              title: const Text('Chọn học viên có sẵn đưa vào nhóm'),
+                              children: widget.availableSingleStudents
+                                  .map((st) => SimpleDialogOption(
+                                        onPressed: () => Navigator.pop(ctx, st),
+                                        child: Text(st.fullName),
+                                      ))
+                                  .toList(),
+                            ),
+                          );
+                          if (picked != null) {
+                            setState(() {
+                              _memberProfiles.add(MemberProfile(
+                                name: picked.fullName,
+                                gender: picked.gender,
+                                birthDate: picked.birthDate,
+                                avatarData: picked.avatarData,
+                                progressNote: picked.progressNote,
+                              ));
+                            });
+                            widget.onMergedStudent?.call(picked.id);
+                          }
+                        },
+                        icon: const Icon(Icons.group_add, size: 16),
+                        label: const Text('+ Thêm HV có sẵn'),
+                      ),
+                  ],
                 ),
               ] else ...[
                 Row(
@@ -411,6 +628,25 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Số điện thoại',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _parentNameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Tên phụ huynh (VD: Chị Lan / Anh Minh)',
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _parentPinCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Mã PIN Cổng Phụ Huynh (bỏ trống = 4 số cuối SĐT)',
+                  prefixIcon: Icon(Icons.key_outlined),
                   border: OutlineInputBorder(),
                 ),
               ),

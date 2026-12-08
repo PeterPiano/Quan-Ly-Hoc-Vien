@@ -12,6 +12,7 @@ class AppSettings {
   final String googleSyncUrl;
   final String googleSyncKey;
   final String paymentPin;
+  final String parentPortalUrl;
 
   const AppSettings({
     this.centerName = 'Hùng Music Academy',
@@ -23,6 +24,7 @@ class AppSettings {
     this.googleSyncUrl = '',
     this.googleSyncKey = '',
     this.paymentPin = '1234',
+    this.parentPortalUrl = '',
   });
 
   bool get hasBankConfig => bankAccount.trim().isNotEmpty;
@@ -38,6 +40,7 @@ class AppSettings {
     String? googleSyncUrl,
     String? googleSyncKey,
     String? paymentPin,
+    String? parentPortalUrl,
   }) {
     return AppSettings(
       centerName: centerName ?? this.centerName,
@@ -49,6 +52,7 @@ class AppSettings {
       googleSyncUrl: googleSyncUrl ?? this.googleSyncUrl,
       googleSyncKey: googleSyncKey ?? this.googleSyncKey,
       paymentPin: paymentPin ?? this.paymentPin,
+      parentPortalUrl: parentPortalUrl ?? this.parentPortalUrl,
     );
   }
 
@@ -61,6 +65,7 @@ class AppSettings {
       'bankAccount': bankAccount,
       'bankOwner': bankOwner,
       'paymentPin': paymentPin,
+      'parentPortalUrl': parentPortalUrl,
     };
     if (includeSecret) {
       m['googleSyncUrl'] = googleSyncUrl;
@@ -80,6 +85,7 @@ class AppSettings {
         googleSyncUrl: (map['googleSyncUrl'] as String?) ?? '',
         googleSyncKey: (map['googleSyncKey'] as String?) ?? '',
         paymentPin: (map['paymentPin'] as String?) ?? '1234',
+        parentPortalUrl: (map['parentPortalUrl'] as String?) ?? '',
       );
 }
 

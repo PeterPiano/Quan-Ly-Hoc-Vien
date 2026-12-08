@@ -12,6 +12,8 @@ class GoogleSyncResult {
   final List<Student>? students;
   final List<HolidayLog>? holidayLogs;
   final List<PaymentTransaction>? paymentHistory;
+  final Map<String, dynamic>? parentLoginStats;
+  final List<Map<String, dynamic>>? parentLoginLogs;
 
   GoogleSyncResult({
     required this.ok,
@@ -22,6 +24,8 @@ class GoogleSyncResult {
     this.students,
     this.holidayLogs,
     this.paymentHistory,
+    this.parentLoginStats,
+    this.parentLoginLogs,
   });
 }
 
@@ -197,6 +201,14 @@ class GoogleSyncService {
         students: remoteStudents,
         holidayLogs: remoteLogs,
         paymentHistory: remoteHistory,
+        parentLoginStats: decoded['parentLoginStats'] is Map
+            ? Map<String, dynamic>.from(decoded['parentLoginStats'] as Map)
+            : null,
+        parentLoginLogs: decoded['parentLoginLogs'] is List
+            ? (decoded['parentLoginLogs'] as List)
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList()
+            : null,
       );
     } catch (e) {
       return GoogleSyncResult(ok: false, message: 'Lỗi tải từ Google.');

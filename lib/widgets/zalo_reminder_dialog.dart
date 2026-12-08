@@ -38,6 +38,14 @@ String buildZaloTuitionMessage({
           '- STK: ${settings.bankAccount} (${settings.bankOwner})\n'
       : '\n';
 
+  if (parentTitle == 'anh_em') {
+    return 'Chào em, anh gửi thông báo học phí khóa mới nhé!\n'
+        '- Khóa học 3 tháng: $nextPeriod\n'
+        '- Học phí: ${currency.format(course.finalFee)}'
+        '$bankBlock'
+        'Em sắp xếp đóng giúp anh nhé. Cảm ơn em nhiều!';
+  }
+
   if (parentTitle == 'em') {
     return 'Chào em, thầy gửi thông báo học phí khóa mới nhé!\n'
         '- Khóa học 3 tháng: $nextPeriod\n'
@@ -68,6 +76,7 @@ Future<ZaloDialogResult?> showZaloReminderDialog({
     ('anh', 'Anh'),
     ('anh/chị', 'Anh/Chị'),
     ('quý phụ huynh', 'Phụ huynh'),
+    ('anh_em', 'Anh – Em'),
     ('em', 'Em (HV lớn)'),
   ];
 

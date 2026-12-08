@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/student.dart';
+import '../services/custom_export_service.dart';
 import '../services/google_sync_service.dart';
 import '../services/import_service.dart';
 import '../services/invoice_pdf_service.dart';
@@ -12,6 +14,7 @@ import '../services/vietqr_service.dart';
 import '../widgets/preserve_resume_dialogs.dart';
 import '../widgets/student_form_sheet.dart';
 import '../widgets/zalo_reminder_dialog.dart';
+import '../widgets/custom_export_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,6 +29,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Student> _students = [];
   List<HolidayLog> _holidayLogs = [];
   List<PaymentTransaction> _paymentHistory = [];
+  Map<String, dynamic> _parentLoginStats = {};
+  List<Map<String, dynamic>> _parentLoginLogs = [];
   int _syncVersion = 0;
   String _syncStatus = 'disconnected'; // disconnected | connected | error
   int _tabIndex = 0;
@@ -162,6 +167,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _students = res.students!;
         if (res.holidayLogs != null) _holidayLogs = res.holidayLogs!;
         if (res.paymentHistory != null) _paymentHistory = res.paymentHistory!;
+      if (res.parentLoginStats != null) _parentLoginStats = res.parentLoginStats!;
+      if (res.parentLoginLogs != null) _parentLoginLogs = res.parentLoginLogs!;
         _syncVersion = res.syncVersion;
         _syncStatus = 'connected';
       });
@@ -180,6 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _editGoogleSyncDialog() async {
     final urlCtrl = TextEditingController(text: _settings.googleSyncUrl);
     final keyCtrl = TextEditingController(text: _settings.googleSyncKey);
+    final portalUrlCtrl = TextEditingController(text: _settings.parentPortalUrl);
     final saved = await showDialog<AppSettings>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -209,6 +217,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: portalUrlCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Link Cổng Phụ Huynh (GitHub Pages công khai)',
+                  hintText: 'https://tenban.github.io/Cong-Phu-Huynh/',
+                  border: OutlineInputBorder(),
+                ),
+              ),
             ],
           ),
         ),
@@ -223,6 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _settings.copyWith(
                 googleSyncUrl: urlCtrl.text.trim(),
                 googleSyncKey: keyCtrl.text.trim(),
+                parentPortalUrl: portalUrlCtrl.text.trim(),
               ),
             ),
             child: const Text('Lưu & Kết nối'),
@@ -253,6 +271,12 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (_) => StudentFormSheet(
         existing: existing,
         defaultReminderDays: _settings.defaultReminderDays,
+        availableSingleStudents: _students
+            .where((s) => !s.isGroup && !s.isDropped && s.id != existing?.id)
+            .toList(),
+        onMergedStudent: (mergedId) {
+          setState(() => _students.removeWhere((s) => s.id == mergedId));
+        },
       ),
     );
     if (result == null) return;
@@ -265,6 +289,264 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _persistAll();
+  }
+
+  void _showStudentDetailSheet(Student s) {
+    final genderLabel = s.isGroup
+        ? (s.groupName.isNotEmpty ? s.groupName : 'Nhóm gia đình')
+        : (s.gender == 'male' ? 'Nam' : 'Nữ');
+    final birthLabel = s.birthDate.isNotEmpty
+        ? s.birthDate.split('-').reversed.join('/')
+        : 'Chưa cập nhật';
+    final schedLabel = s.scheduleDays.isNotEmpty
+        ? '${s.scheduleDays.join(", ")}${s.scheduleSlot.isNotEmpty ? " • ${s.scheduleSlot}" : ""}'
+        : 'Chưa xếp lịch';
+    final txList =
+        _paymentHistory.where((t) => t.studentName == s.fullName).toList();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.78,
+        maxChildSize: 0.94,
+        builder: (_, scrollCtrl) => ListView(
+          controller: scrollCtrl,
+          padding: const EdgeInsets.all(20),
+          children: [
+            Row(
+              children: [
+                _buildAvatar(s),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.fullName,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          _buildStars(s.starRating),
+                          const SizedBox(width: 8),
+                          Text(
+                            genderLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.indigo.shade700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _addOrEditStudent(s);
+                  },
+                  icon: const Icon(Icons.edit, size: 16),
+                  label: const Text('Sửa'),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.cake_outlined),
+              title: const Text('Ngày sinh'),
+              trailing: Text(birthLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.phone_outlined),
+              title: const Text('Phụ huynh / SĐT'),
+              trailing: Text(
+                [if (s.parentName.isNotEmpty) s.parentName, if (s.phone.isNotEmpty) s.phone].isNotEmpty ? [if (s.parentName.isNotEmpty) s.parentName, if (s.phone.isNotEmpty) s.phone].join(' • ') : 'Chưa cập nhật',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            Builder(
+              builder: (_) {
+                var cleanP = s.phone.replaceAll(RegExp(r'\D'), '');
+                if (cleanP.startsWith('84') && cleanP.length >= 11) {
+                  cleanP = '0${cleanP.substring(2)}';
+                }
+                final stat = _parentLoginStats[cleanP] as Map<String, dynamic>?;
+                final loginCount = (stat?['count'] as int?) ?? 0;
+                final lastLoginAt = (stat?['lastAt'] as String?) ?? '';
+                final effPin = s.parentPin.trim().isNotEmpty
+                    ? s.parentPin.trim()
+                    : (cleanP.length >= 4 ? cleanP.substring(cleanP.length - 4) : '');
+                if (cleanP.isEmpty) return const SizedBox.shrink();
+                return Container(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Cổng Phụ Huynh (SĐT + PIN)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                              color: Color(0xFF1E3A8A),
+                            ),
+                          ),
+                          Text(
+                            'PIN: $effPin',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: Color(0xFF1D4ED8),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        loginCount > 0
+                            ? '👁️ Phụ huynh đã đăng nhập $loginCount lần (gần nhất: $lastLoginAt)'
+                            : 'Chưa có lượt đăng nhập Cổng PH (kéo đồng bộ Google để cập nhật)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: loginCount > 0 ? FontWeight.w600 : FontWeight.normal,
+                          color: loginCount > 0 ? const Color(0xFF047857) : Colors.black54,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF2563EB),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () {
+                            final portalUrl = _settings.parentPortalUrl.trim();
+                            final apiUrl = _settings.googleSyncUrl.trim();
+                            var linkLine = '';
+                            if (portalUrl.isNotEmpty) {
+                              final sep = portalUrl.contains('?') ? '&' : '?';
+                              final qp = <String>[
+                                if (apiUrl.isNotEmpty) 'api=${Uri.encodeComponent(apiUrl)}',
+                                'p=${Uri.encodeComponent(cleanP)}',
+                                'pin=${Uri.encodeComponent(effPin)}',
+                              ].join('&');
+                              linkLine = '\n🔗 Link xem nhanh 1 chạm: $portalUrl$sep$qp';
+                            }
+                            final msg =
+                                'Chào ${s.parentName.isNotEmpty ? s.parentName : 'quý phụ huynh'}, ${_settings.centerName} gửi thông tin Cổng Phụ Huynh để theo dõi lịch học, tiến độ và học phí của em ${s.fullName}:$linkLine\n📱 Số điện thoại đăng nhập: ${s.phone}\n🔑 Mã PIN tra cứu: $effPin\nPhụ huynh chỉ cần bấm vào link (hoặc nhập SĐT + Mã PIN) là xem được ngay trên điện thoại ạ!';
+                            Share.share(msg, subject: 'Cổng Phụ Huynh - ${s.fullName}');
+                          },
+                          icon: const Icon(Icons.send, size: 16),
+                          label: const Text('Gửi Cổng Phụ Huynh (Zalo)'),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_outlined),
+              title: const Text('Lịch học'),
+              trailing: Text(schedLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_repeat_outlined),
+              title: const Text('Buổi nghỉ / Nợ học bù'),
+              trailing: Text(
+                s.owedMakeupCount > 0
+                    ? 'Còn nợ ${s.owedMakeupCount} buổi bù'
+                    : 'Đầy đủ (0 nợ bù)',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: s.owedMakeupCount > 0 ? Colors.deepOrange : Colors.green,
+                ),
+              ),
+            ),
+            if (s.progressNote.isNotEmpty)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.menu_book_outlined, color: Colors.teal),
+                title: const Text('Tiến độ giáo trình'),
+                subtitle: Text(s.progressNote),
+              ),
+            if (s.notes.isNotEmpty)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.notes_outlined),
+                title: const Text('Ghi chú'),
+                subtitle: Text(s.notes),
+              ),
+            if (s.isGroup && s.members.length > 1) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Thành viên nhóm (${s.members.length} em):',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                children: s.members.map((m) => Chip(label: Text(m))).toList(),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              'Khóa học (${s.courses.length})',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            ...s.courses.map((c) => _buildCourseCard(s, c, nested: true)),
+            if (txList.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                'Lịch sử nộp học phí (${txList.length})',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              ...txList.take(10).map(
+                (tx) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${tx.courseName} • ${_currency.format(tx.amount)}'),
+                  subtitle: Text(
+                    tx.date.replaceAll('T', ' ').substring(
+                          0,
+                          tx.date.length >= 16 ? 16 : tx.date.length,
+                        ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _markAttendance(Student student, String status) async {
@@ -471,6 +753,21 @@ class _HomeScreenState extends State<HomeScreen> {
     _snack('Đã cộng bù +${res.days} ngày (${res.name}) cho $affected khóa học');
   }
 
+  void _openCustomExportSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => CustomExportSheet(
+        settings: _settings,
+        students: _students,
+      ),
+    );
+  }
+
   Future<void> _importFromFile() async {
     try {
       final imported = await ImportService.pickAndImportFile();
@@ -614,13 +911,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final all = _allEnrollments;
     final reminderList = all
         .where((e) =>
+            !e.$1.isDropped &&
             !e.$2.isPaid &&
             !e.$2.isExempt &&
             e.$2.status != CourseStatus.completed &&
             e.$2.status != CourseStatus.preserved)
         .toList()
       ..sort((a, b) => a.$2.remainingDays().compareTo(b.$2.remainingDays()));
-    final totalPeople = _students.fold<int>(0, (sum, s) => sum + s.headcount);
+    final totalPeople = _students.where((s) => !s.isDropped).fold<int>(0, (sum, s) => sum + s.headcount);
     final totalGroups = _students.where((s) => s.isGroup).length;
     final paidRevenue = all
         .where((e) => e.$2.isPaid && !e.$2.isExempt)
@@ -657,6 +955,11 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Nhập Word / Excel / TXT',
             onPressed: _importFromFile,
             icon: const Icon(Icons.upload_file_outlined),
+          ),
+          IconButton(
+            tooltip: 'Xuất Word / PDF tùy chọn',
+            onPressed: _openCustomExportSheet,
+            icon: const Icon(Icons.description_outlined),
           ),
           IconButton(
             tooltip: 'Cộng bù Lễ / Tết',
@@ -784,15 +1087,25 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Thống kê theo bộ môn',
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                     ),
-                    FilledButton.tonalIcon(
-                      onPressed: () async {
-                        await ReportBackupService.exportRevenueExcel(
-                          settings: _settings,
-                          students: _students,
-                        );
-                      },
-                      icon: const Icon(Icons.table_view, size: 16),
-                      label: const Text('Xuất Excel'),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: _openCustomExportSheet,
+                          icon: const Icon(Icons.description_outlined, size: 16),
+                          label: const Text('Word / PDF'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: () async {
+                            await ReportBackupService.exportRevenueExcel(
+                              settings: _settings,
+                              students: _students,
+                            );
+                          },
+                          icon: const Icon(Icons.table_view, size: 16),
+                          label: const Text('Excel'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -914,9 +1227,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildScheduleAndAttendanceTab() {
     final scheduledToday = _students
-        .where((s) => s.scheduleDays.contains(_selectedDay))
+        .where((s) => !s.isDropped && s.scheduleDays.contains(_selectedDay))
         .toList();
-    final unscheduled = _students.where((s) => s.scheduleDays.isEmpty).toList();
+    final unscheduled = _students.where((s) => !s.isDropped && s.scheduleDays.isEmpty).toList();
 
     return Column(
       children: [
@@ -1053,6 +1366,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final q = _searchQuery.toLowerCase();
       final matchText = q.isEmpty ||
           s.fullName.toLowerCase().contains(q) ||
+          s.parentName.toLowerCase().contains(q) ||
           s.progressNote.toLowerCase().contains(q) ||
           s.courses.any((c) => c.courseName.toLowerCase().contains(q));
       if (!matchText) return false;
@@ -1061,9 +1375,21 @@ class _HomeScreenState extends State<HomeScreen> {
         return s.courses.any((c) => c.status == CourseStatus.preserved);
       }
       if (_statusFilter == 'group') return s.isGroup;
-      if (_statusFilter == 'makeup') return s.owedMakeupCount > 0;
-      return true;
+      if (_statusFilter == 'makeup') return !s.isDropped && s.owedMakeupCount > 0;
+      if (_statusFilter == 'dropped') return s.isDropped;
+      if (_statusFilter == 'all') return !s.isDropped;
+      return !s.isDropped;
     }).toList();
+
+    filtered.sort((a, b) {
+      final ga = a.isGroup ? 0 : 1;
+      final gb = b.isGroup ? 0 : 1;
+      if (ga != gb) return ga.compareTo(gb);
+      return CustomExportService.compareVietnameseName(
+        CustomExportService.studentSortName(a),
+        CustomExportService.studentSortName(b),
+      );
+    });
 
     return Column(
       children: [
@@ -1113,6 +1439,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 selected: _statusFilter == 'makeup',
                 onSelected: (_) => setState(() => _statusFilter = 'makeup'),
               ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Đã nghỉ học'),
+                selected: _statusFilter == 'dropped',
+                onSelected: (_) => setState(() => _statusFilter = 'dropped'),
+              ),
             ],
           ),
         ),
@@ -1131,33 +1463,43 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Row(
                         children: [
-                          _buildAvatar(s),
-                          const SizedBox(width: 10),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${s.fullName}${s.isGroup ? ' [${s.groupName}]' : ''}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15.5,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => _showStudentDetailSheet(s),
+                              child: Row(
+                                children: [
+                                  _buildAvatar(s),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${s.fullName}${s.isGroup ? ' [${s.groupName}]' : ''}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 15.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Row(
+                                          children: [
+                                            _buildStars(s.starRating),
+                                            if (s.birthDate.isNotEmpty) ...[
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                'Sinh: ${s.birthDate.split('-').reversed.join('/')}',
+                                                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  children: [
-                                    _buildStars(s.starRating),
-                                    if (s.birthDate.isNotEmpty) ...[
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'Sinh: ${s.birthDate.split('-').reversed.join('/')}',
-                                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                           IconButton(
@@ -1271,17 +1613,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (!nested)
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              s.fullName,
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                      InkWell(
+                        onTap: () => _showStudentDetailSheet(s),
+                        child: Row(
+                          children: [
+                            _buildAvatar(s),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                s.fullName,
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          _buildStars(s.starRating),
-                        ],
+                            const SizedBox(width: 6),
+                            _buildStars(s.starRating),
+                          ],
+                        ),
                       ),
                     Text(
                       c.isExempt
@@ -1511,6 +1858,16 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 8),
         Card(
           child: ListTile(
+            leading: const Icon(Icons.description, color: Color(0xFF4338CA)),
+            title: const Text('Xuất danh sách Word (.docx) / PDF tùy chọn'),
+            subtitle: const Text('Tự chọn cột muốn xuất (Họ tên, Học phí, SĐT, Khóa học...)'),
+            trailing: const Icon(Icons.tune),
+            onTap: _openCustomExportSheet,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
             leading: const Icon(Icons.table_view, color: Colors.teal),
             title: const Text('Xuất báo cáo doanh thu Excel (.xlsx)'),
             subtitle: const Text('Tổng hợp học phí, công nợ, nợ buổi bù và tiến độ học'),
@@ -1523,6 +1880,44 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         ),
+        const SizedBox(height: 12),
+        Text(
+          'Lịch sử phụ huynh đăng nhập Cổng PH (${_parentLoginLogs.length})',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        if (_parentLoginLogs.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              'Chưa có lượt đăng nhập nào từ Cổng Phụ Huynh.',
+              style: TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          )
+        else
+          ..._parentLoginLogs.take(15).map(
+                (l) => Card(
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.visibility, color: Color(0xFF2563EB), size: 20),
+                    title: Text(
+                      '${l['studentName'] ?? ''}${(l['parentName'] ?? '').toString().isNotEmpty ? ' (${l['parentName']})' : ''}',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      '📱 ${l['phone'] ?? ''} • ${l['device'] ?? ''}',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    trailing: Text(
+                      '${l['at'] ?? ''}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                        color: Color(0xFF1D4ED8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
         const SizedBox(height: 12),
         Text(
           'Lịch sử giao dịch học phí (${_paymentHistory.length})',

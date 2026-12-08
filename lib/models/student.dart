@@ -410,6 +410,7 @@ class Student {
   final String scheduleSlot; // e.g. '18:00'
   final String level;
   final String recitalPiece;
+  final String teacherComment;
   final List<LessonLog> lessonHistory;
   final String progressNote; // e.g. 'Methode Rose bài 18'
   final List<AttendanceRecord> attendance;

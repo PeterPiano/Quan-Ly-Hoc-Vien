@@ -19,6 +19,13 @@ class AppSettings {
   final String eventLocation;
   final String eventImage;
   final String timetableImage;
+  final String timetableShift1Label;
+  final String timetableShift1Time;
+  final String timetableShift2Label;
+  final String timetableShift2Time;
+  final String timetableShift3Label;
+  final String timetableShift3Time;
+  final String timetableNote;
   final String eventDetails;
   final String eventSponsorNote;
   final String portalTheme;
@@ -41,6 +48,13 @@ class AppSettings {
     this.eventLocation = '',
     this.eventImage = '',
     this.timetableImage = '',
+    this.timetableShift1Label = 'CA 1 • Thứ 2 – Thứ 7',
+    this.timetableShift1Time = '15:00 – 16:30',
+    this.timetableShift2Label = 'CA 2 • Thứ 2 – Thứ 7',
+    this.timetableShift2Time = '17:00 – 18:30',
+    this.timetableShift3Label = '',
+    this.timetableShift3Time = '',
+    this.timetableNote = 'Tuần học 2 buổi (học viên đăng ký theo ca phù hợp). Liên hệ đổi ca: 0964 927 464 (Thầy Hùng).',
     this.eventDetails = '',
     this.eventSponsorNote = '',
     this.portalTheme = 'none',
@@ -67,6 +81,13 @@ class AppSettings {
     String? eventLocation,
     String? eventImage,
     String? timetableImage,
+    String? timetableShift1Label,
+    String? timetableShift1Time,
+    String? timetableShift2Label,
+    String? timetableShift2Time,
+    String? timetableShift3Label,
+    String? timetableShift3Time,
+    String? timetableNote,
     String? eventDetails,
     String? eventSponsorNote,
     String? portalTheme,
@@ -89,6 +110,13 @@ class AppSettings {
       eventLocation: eventLocation ?? this.eventLocation,
       eventImage: eventImage ?? this.eventImage,
       timetableImage: timetableImage ?? this.timetableImage,
+      timetableShift1Label: timetableShift1Label ?? this.timetableShift1Label,
+      timetableShift1Time: timetableShift1Time ?? this.timetableShift1Time,
+      timetableShift2Label: timetableShift2Label ?? this.timetableShift2Label,
+      timetableShift2Time: timetableShift2Time ?? this.timetableShift2Time,
+      timetableShift3Label: timetableShift3Label ?? this.timetableShift3Label,
+      timetableShift3Time: timetableShift3Time ?? this.timetableShift3Time,
+      timetableNote: timetableNote ?? this.timetableNote,
       eventDetails: eventDetails ?? this.eventDetails,
       eventSponsorNote: eventSponsorNote ?? this.eventSponsorNote,
       portalTheme: portalTheme ?? this.portalTheme,
@@ -112,6 +140,13 @@ class AppSettings {
       'eventLocation': eventLocation,
       'eventImage': eventImage,
       'timetableImage': timetableImage,
+      'timetableShift1Label': timetableShift1Label,
+      'timetableShift1Time': timetableShift1Time,
+      'timetableShift2Label': timetableShift2Label,
+      'timetableShift2Time': timetableShift2Time,
+      'timetableShift3Label': timetableShift3Label,
+      'timetableShift3Time': timetableShift3Time,
+      'timetableNote': timetableNote,
       'eventDetails': eventDetails,
       'eventSponsorNote': eventSponsorNote,
       'portalTheme': portalTheme,
@@ -142,6 +177,13 @@ class AppSettings {
         eventLocation: (map['eventLocation'] as String?) ?? '',
         eventImage: (map['eventImage'] as String?) ?? '',
         timetableImage: (map['timetableImage'] as String?) ?? '',
+        timetableShift1Label: map.containsKey('timetableShift1Label') ? ((map['timetableShift1Label'] as String?) ?? '') : 'CA 1 • Thứ 2 – Thứ 7',
+        timetableShift1Time: map.containsKey('timetableShift1Time') ? ((map['timetableShift1Time'] as String?) ?? '') : '15:00 – 16:30',
+        timetableShift2Label: map.containsKey('timetableShift2Label') ? ((map['timetableShift2Label'] as String?) ?? '') : 'CA 2 • Thứ 2 – Thứ 7',
+        timetableShift2Time: map.containsKey('timetableShift2Time') ? ((map['timetableShift2Time'] as String?) ?? '') : '17:00 – 18:30',
+        timetableShift3Label: (map['timetableShift3Label'] as String?) ?? '',
+        timetableShift3Time: (map['timetableShift3Time'] as String?) ?? '',
+        timetableNote: map.containsKey('timetableNote') ? ((map['timetableNote'] as String?) ?? '') : 'Tuần học 2 buổi (học viên đăng ký theo ca phù hợp). Liên hệ đổi ca: 0964 927 464 (Thầy Hùng).',
         eventDetails: (map['eventDetails'] as String?) ?? '',
         eventSponsorNote: (map['eventSponsorNote'] as String?) ?? '',
         portalTheme: (map['portalTheme'] as String?) ?? 'none',

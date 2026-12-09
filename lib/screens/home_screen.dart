@@ -1676,6 +1676,192 @@ class _HomeScreenState extends State<HomeScreen> {
     await _persistAll();
   }
 
+  Future<void> _editTimetableDialog() async {
+    final s1lCtrl = TextEditingController(text: _settings.timetableShift1Label);
+    final s1tCtrl = TextEditingController(text: _settings.timetableShift1Time);
+    final s2lCtrl = TextEditingController(text: _settings.timetableShift2Label);
+    final s2tCtrl = TextEditingController(text: _settings.timetableShift2Time);
+    final s3lCtrl = TextEditingController(text: _settings.timetableShift3Label);
+    final s3tCtrl = TextEditingController(text: _settings.timetableShift3Time);
+    final noteCtrl = TextEditingController(text: _settings.timetableNote);
+    String imgData = _settings.timetableImage;
+
+    final saved = await showDialog<AppSettings>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) => AlertDialog(
+          title: const Text('📅 Thời khóa biểu & Ca học'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    imgData.isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.memory(
+                              base64Decode(imgData.contains(',') ? imgData.split(',').last : imgData),
+                              width: 52,
+                              height: 64,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.calendar_month, size: 36),
+                            ),
+                          )
+                        : Container(
+                            width: 52,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: Colors.lightBlue.shade50,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.calendar_month, color: Colors.blue),
+                          ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              try {
+                                final res = await FilePicker.platform.pickFiles(
+                                  type: FileType.image,
+                                  withData: true,
+                                );
+                                if (res == null || res.files.isEmpty) return;
+                                Uint8List? bytes = res.files.first.bytes;
+                                if (bytes == null && res.files.first.path != null) {
+                                  bytes = await File(res.files.first.path!).readAsBytes();
+                                }
+                                if (bytes == null || bytes.isEmpty) return;
+                                final codec = await ui.instantiateImageCodec(bytes, targetWidth: 720);
+                                final frame = await codec.getNextFrame();
+                                final bd = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+                                if (bd != null) {
+                                  setDState(() => imgData = 'data:image/png;base64,${base64Encode(bd.buffer.asUint8List())}');
+                                }
+                              } catch (_) {}
+                            },
+                            icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                            label: Text(imgData.isEmpty ? 'Chọn ảnh' : 'Đổi ảnh'),
+                          ),
+                          if (imgData.isNotEmpty)
+                            TextButton(
+                              onPressed: () => setDState(() => imgData = ''),
+                              child: const Text('Xóa ảnh', style: TextStyle(color: Colors.red)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: s1lCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên Ca 1',
+                    hintText: 'VD: CA 1 • Thứ 2 – Thứ 7',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: s1tCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Giờ học Ca 1',
+                    hintText: 'VD: 15:00 – 16:30',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: s2lCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên Ca 2 (để trống sẽ ẩn)',
+                    hintText: 'VD: CA 2 • Thứ 2 – Thứ 7',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: s2tCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Giờ học Ca 2',
+                    hintText: 'VD: 17:00 – 18:30',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: s3lCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên Ca 3 (tùy chọn)',
+                    hintText: 'VD: CA 3 • Thứ 7 – Chủ nhật',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: s3tCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Giờ học Ca 3 (tùy chọn)',
+                    hintText: 'VD: 08:30 – 10:00',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Chú thích & Hotline',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                _settings.copyWith(
+                  timetableImage: imgData,
+                  timetableShift1Label: s1lCtrl.text.trim(),
+                  timetableShift1Time: s1tCtrl.text.trim(),
+                  timetableShift2Label: s2lCtrl.text.trim(),
+                  timetableShift2Time: s2tCtrl.text.trim(),
+                  timetableShift3Label: s3lCtrl.text.trim(),
+                  timetableShift3Time: s3tCtrl.text.trim(),
+                  timetableNote: noteCtrl.text.trim(),
+                ),
+              ),
+              child: const Text('Lưu & Đồng bộ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == null) return;
+    setState(() => _settings = saved);
+    await _storage.saveSettings(saved);
+    if (saved.hasGoogleSync) {
+      await _pushToGoogle(silent: true);
+    }
+    _snack('📅 Đã lưu & đồng bộ Thời khóa biểu lên Cổng Phụ Huynh!');
+  }
+
   Future<void> _editCenterAndBankDialog() async {
     final nameCtrl = TextEditingController(text: _settings.centerName);
     final subCtrl = TextEditingController(text: _settings.centerSubtitle);
@@ -3194,64 +3380,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : Icon(Icons.calendar_month_outlined, color: Colors.blue.shade700),
             title: const Text(
-              'Ảnh Thời khóa biểu (Cổng Phụ Huynh)',
+              'Thời khóa biểu & Ca học (Cổng Phụ Huynh)',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             subtitle: Text(
-              _settings.timetableImage.isNotEmpty
-                  ? 'Đã tải ảnh thời khóa biểu • Bấm Đổi ảnh để cập nhật ngay'
-                  : 'Chọn ảnh thời khóa biểu để tự động hiện trên Cổng Phụ Huynh',
+              '${_settings.timetableShift1Label}: ${_settings.timetableShift1Time}'
+              '${_settings.timetableShift2Time.isNotEmpty ? ' • ${_settings.timetableShift2Time}' : ''}',
               style: const TextStyle(fontSize: 12),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_settings.timetableImage.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Xóa ảnh',
-                    icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
-                    onPressed: () async {
-                      final updated = _settings.copyWith(timetableImage: '');
-                      setState(() => _settings = updated);
-                      await _storage.saveSettings(updated);
-                      if (updated.hasGoogleSync) _pushToGoogle(silent: true);
-                      _snack('Đã xóa ảnh Thời khóa biểu tùy chỉnh.');
-                    },
-                  ),
-                FilledButton.tonal(
-                  onPressed: () async {
-                    try {
-                      final res = await FilePicker.platform.pickFiles(
-                        type: FileType.image,
-                        withData: true,
-                      );
-                      if (res == null || res.files.isEmpty) return;
-                      Uint8List? bytes = res.files.first.bytes;
-                      if (bytes == null && res.files.first.path != null) {
-                        bytes = await File(res.files.first.path!).readAsBytes();
-                      }
-                      if (bytes == null || bytes.isEmpty) return;
-                      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 720);
-                      final frame = await codec.getNextFrame();
-                      final byteData = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-                      if (byteData == null) return;
-                      final b64 = 'data:image/png;base64,${base64Encode(byteData.buffer.asUint8List())}';
-                      final updated = _settings.copyWith(timetableImage: b64);
-                      if (!mounted) return;
-                      setState(() => _settings = updated);
-                      await _storage.saveSettings(updated);
-                      if (updated.hasGoogleSync) {
-                        await _pushToGoogle(silent: true);
-                      }
-                      _snack('📅 Đã lưu & đồng bộ ảnh Thời khóa biểu lên Cổng Phụ Huynh!');
-                    } catch (_) {
-                      _snack('Không thể đọc ảnh đã chọn.');
-                    }
-                  },
-                  child: Text(_settings.timetableImage.isEmpty ? 'Chọn ảnh' : 'Đổi ảnh'),
-                ),
-              ],
+            trailing: FilledButton.tonal(
+              onPressed: _editTimetableDialog,
+              child: const Text('Chỉnh sửa'),
             ),
+            onTap: _editTimetableDialog,
           ),
         ),
         const SizedBox(height: 8),

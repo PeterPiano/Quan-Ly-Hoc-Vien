@@ -18,6 +18,7 @@ class AppSettings {
   final String eventDate;
   final String eventLocation;
   final String eventImage;
+  final String timetableImage;
   final String eventDetails;
   final String eventSponsorNote;
   final String portalTheme;
@@ -39,6 +40,7 @@ class AppSettings {
     this.eventDate = '',
     this.eventLocation = '',
     this.eventImage = '',
+    this.timetableImage = '',
     this.eventDetails = '',
     this.eventSponsorNote = '',
     this.portalTheme = 'none',
@@ -64,6 +66,7 @@ class AppSettings {
     String? eventDate,
     String? eventLocation,
     String? eventImage,
+    String? timetableImage,
     String? eventDetails,
     String? eventSponsorNote,
     String? portalTheme,
@@ -85,6 +88,7 @@ class AppSettings {
       eventDate: eventDate ?? this.eventDate,
       eventLocation: eventLocation ?? this.eventLocation,
       eventImage: eventImage ?? this.eventImage,
+      timetableImage: timetableImage ?? this.timetableImage,
       eventDetails: eventDetails ?? this.eventDetails,
       eventSponsorNote: eventSponsorNote ?? this.eventSponsorNote,
       portalTheme: portalTheme ?? this.portalTheme,
@@ -107,6 +111,7 @@ class AppSettings {
       'eventDate': eventDate,
       'eventLocation': eventLocation,
       'eventImage': eventImage,
+      'timetableImage': timetableImage,
       'eventDetails': eventDetails,
       'eventSponsorNote': eventSponsorNote,
       'portalTheme': portalTheme,
@@ -136,6 +141,7 @@ class AppSettings {
         eventDate: (map['eventDate'] as String?) ?? '',
         eventLocation: (map['eventLocation'] as String?) ?? '',
         eventImage: (map['eventImage'] as String?) ?? '',
+        timetableImage: (map['timetableImage'] as String?) ?? '',
         eventDetails: (map['eventDetails'] as String?) ?? '',
         eventSponsorNote: (map['eventSponsorNote'] as String?) ?? '',
         portalTheme: (map['portalTheme'] as String?) ?? 'none',

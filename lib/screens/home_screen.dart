@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -3168,6 +3170,87 @@ class _HomeScreenState extends State<HomeScreen> {
                 _snack(res.message);
               },
               child: const Text('Lưu ngay'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: Colors.lightBlue.shade50,
+          child: ListTile(
+            leading: _settings.timetableImage.isNotEmpty
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.memory(
+                      base64Decode(
+                        _settings.timetableImage.contains(',')
+                            ? _settings.timetableImage.split(',').last
+                            : _settings.timetableImage,
+                      ),
+                      width: 40,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.calendar_month, color: Colors.blue),
+                    ),
+                  )
+                : Icon(Icons.calendar_month_outlined, color: Colors.blue.shade700),
+            title: const Text(
+              'Ảnh Thời khóa biểu (Cổng Phụ Huynh)',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            subtitle: Text(
+              _settings.timetableImage.isNotEmpty
+                  ? 'Đã tải ảnh thời khóa biểu • Bấm Đổi ảnh để cập nhật ngay'
+                  : 'Chọn ảnh thời khóa biểu để tự động hiện trên Cổng Phụ Huynh',
+              style: const TextStyle(fontSize: 12),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_settings.timetableImage.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Xóa ảnh',
+                    icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                    onPressed: () async {
+                      final updated = _settings.copyWith(timetableImage: '');
+                      setState(() => _settings = updated);
+                      await _storage.saveSettings(updated);
+                      if (updated.hasGoogleSync) _pushToGoogle(silent: true);
+                      _snack('Đã xóa ảnh Thời khóa biểu tùy chỉnh.');
+                    },
+                  ),
+                FilledButton.tonal(
+                  onPressed: () async {
+                    try {
+                      final res = await FilePicker.platform.pickFiles(
+                        type: FileType.image,
+                        withData: true,
+                      );
+                      if (res == null || res.files.isEmpty) return;
+                      Uint8List? bytes = res.files.first.bytes;
+                      if (bytes == null && res.files.first.path != null) {
+                        bytes = await File(res.files.first.path!).readAsBytes();
+                      }
+                      if (bytes == null || bytes.isEmpty) return;
+                      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 720);
+                      final frame = await codec.getNextFrame();
+                      final byteData = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+                      if (byteData == null) return;
+                      final b64 = 'data:image/png;base64,${base64Encode(byteData.buffer.asUint8List())}';
+                      final updated = _settings.copyWith(timetableImage: b64);
+                      if (!mounted) return;
+                      setState(() => _settings = updated);
+                      await _storage.saveSettings(updated);
+                      if (updated.hasGoogleSync) {
+                        await _pushToGoogle(silent: true);
+                      }
+                      _snack('📅 Đã lưu & đồng bộ ảnh Thời khóa biểu lên Cổng Phụ Huynh!');
+                    } catch (_) {
+                      _snack('Không thể đọc ảnh đã chọn.');
+                    }
+                  },
+                  child: Text(_settings.timetableImage.isEmpty ? 'Chọn ảnh' : 'Đổi ảnh'),
+                ),
+              ],
             ),
           ),
         ),

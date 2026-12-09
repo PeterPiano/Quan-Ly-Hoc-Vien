@@ -965,6 +965,35 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const Divider(height: 24),
+            if (s.isGroup && s.memberProfiles.isNotEmpty) ...[
+              const Text(
+                'Thành viên trong nhóm',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.deepPurple),
+              ),
+              const SizedBox(height: 6),
+              ...s.memberProfiles.map((mp) {
+                final details = <String>[
+                  mp.gender == 'male' ? 'Nam' : 'Nữ',
+                  if (mp.birthDate.isNotEmpty) 'Sinh ${mp.birthDate.split("-").reversed.join("/")}',
+                  if (mp.level.isNotEmpty) 'Trình độ: ${mp.level}',
+                  if (mp.progressNote.isNotEmpty) 'Đang học: ${mp.progressNote}',
+                  if (mp.recitalPiece.isNotEmpty) '🎤 Bài diễn: ${mp.recitalPiece}',
+                  if (mp.teacherComment.isNotEmpty) '💬 Nhận xét: ${mp.teacherComment}',
+                ];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  color: Colors.deepPurple.shade50.withOpacity(0.45),
+                  elevation: 0,
+                  child: ListTile(
+                    dense: true,
+                    leading: _buildMemberAvatar(mp, radius: 18),
+                    title: Text(mp.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                    subtitle: Text(details.join(' • '), style: const TextStyle(fontSize: 12)),
+                  ),
+                );
+              }),
+              const Divider(height: 20),
+            ],
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -2070,16 +2099,72 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildAvatar(Student s) {
-    if (s.avatarData.isNotEmpty) {
+  Widget _buildMemberAvatar(MemberProfile m, {double radius = 14}) {
+    if (m.avatarData.isNotEmpty) {
       try {
-        final b64 = s.avatarData.contains(',')
-            ? s.avatarData.split(',').last
-            : s.avatarData;
+        final b64 = m.avatarData.contains(',')
+            ? m.avatarData.split(',').last
+            : m.avatarData;
         return CircleAvatar(
+          radius: radius,
+          backgroundImage: MemoryImage(base64Decode(b64)),
+        );
+      } catch (_) {}
+    }
+    final isMale = m.gender == 'male';
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: isMale ? Colors.blue.shade100 : Colors.pink.shade100,
+      child: Icon(
+        isMale ? Icons.boy : Icons.girl,
+        size: radius * 1.25,
+        color: isMale ? Colors.blue.shade800 : Colors.pink.shade700,
+      ),
+    );
+  }
+
+  Widget _buildAvatar(Student s) {
+    String effectiveAvatar = s.avatarData;
+    if (effectiveAvatar.isEmpty && s.isGroup && s.memberProfiles.isNotEmpty) {
+      for (final m in s.memberProfiles) {
+        if (m.avatarData.isNotEmpty) {
+          effectiveAvatar = m.avatarData;
+          break;
+        }
+      }
+    }
+    if (effectiveAvatar.isNotEmpty) {
+      try {
+        final b64 = effectiveAvatar.contains(',')
+            ? effectiveAvatar.split(',').last
+            : effectiveAvatar;
+        final avatarWidget = CircleAvatar(
           radius: 19,
           backgroundImage: MemoryImage(base64Decode(b64)),
         );
+        if (s.isGroup) {
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              avatarWidget,
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: Colors.deepPurple,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Icon(Icons.groups, size: 10, color: Colors.white),
+                ),
+              ),
+            ],
+          );
+        }
+        return avatarWidget;
       } catch (_) {}
     }
     if (s.isGroup) {
@@ -2431,6 +2516,39 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ],
                       ),
+                      if (s.isGroup && s.memberProfiles.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 6),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: s.memberProfiles.map((mp) {
+                              return Container(
+                                padding: const EdgeInsets.fromLTRB(3, 2, 8, 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.deepPurple.shade50,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.deepPurple.shade100),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildMemberAvatar(mp, radius: 10),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      mp.name,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.deepPurple.shade900,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
                       if (s.scheduleDays.isNotEmpty || s.progressNote.isNotEmpty || s.owedMakeupCount > 0)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
@@ -2724,9 +2842,32 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: Colors.pink.shade100,
-                  child: Text(isToday ? '🎉' : '🎂', style: const TextStyle(fontSize: 18)),
+                Builder(
+                  builder: (_) {
+                    final rawAv = (item.memberIndex >= 0 && item.memberIndex < item.student.memberProfiles.length)
+                        ? item.student.memberProfiles[item.memberIndex].avatarData
+                        : item.student.avatarData;
+                    if (rawAv.isNotEmpty) {
+                      try {
+                        final b64 = rawAv.contains(',') ? rawAv.split(',').last : rawAv;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            CircleAvatar(backgroundImage: MemoryImage(base64Decode(b64))),
+                            Positioned(
+                              right: -3,
+                              bottom: -3,
+                              child: Text(isToday ? '🎉' : '🎂', style: const TextStyle(fontSize: 13)),
+                            ),
+                          ],
+                        );
+                      } catch (_) {}
+                    }
+                    return CircleAvatar(
+                      backgroundColor: Colors.pink.shade100,
+                      child: Text(isToday ? '🎉' : '🎂', style: const TextStyle(fontSize: 18)),
+                    );
+                  },
                 ),
                 const SizedBox(width: 10),
                 Expanded(

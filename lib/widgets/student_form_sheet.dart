@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
@@ -134,22 +135,34 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     }
   }
 
-  Future<void> _pickAvatar() async {
+  Future<String?> _pickCompressedAvatarData() async {
     try {
       final res = await FilePicker.platform.pickFiles(
         type: FileType.image,
         withData: true,
       );
-      if (res == null || res.files.isEmpty) return;
-      final bytes = res.files.first.bytes;
-      if (bytes == null) return;
+      if (res == null || res.files.isEmpty) return null;
+      Uint8List? bytes = res.files.first.bytes;
+      if (bytes == null && res.files.first.path != null) {
+        bytes = await File(res.files.first.path!).readAsBytes();
+      }
+      if (bytes == null || bytes.isEmpty) return null;
       final codec = await ui.instantiateImageCodec(bytes, targetWidth: 160);
       final frame = await codec.getNextFrame();
       final byteData = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
+      if (byteData == null) return null;
       final b64 = base64Encode(byteData.buffer.asUint8List());
-      setState(() => _avatarData = 'data:image/png;base64,$b64');
-    } catch (_) {}
+      return 'data:image/png;base64,$b64';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _pickAvatar() async {
+    final picked = await _pickCompressedAvatarData();
+    if (picked != null && mounted) {
+      setState(() => _avatarData = picked);
+    }
   }
 
   String _fmtBirthVN(String iso) {
@@ -207,7 +220,23 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
       fullName = _nameCtrl.text.trim();
       if (fullName.isEmpty) return;
       members = [fullName];
-      finalProfiles = [MemberProfile(name: fullName, gender: _gender, birthDate: _birthDate, avatarData: _avatarData, progressNote: _progressCtrl.text.trim())];
+      final prevProf = (widget.existing != null && widget.existing!.memberProfiles.isNotEmpty)
+          ? widget.existing!.memberProfiles.first
+          : null;
+      finalProfiles = [
+        MemberProfile(
+          name: fullName,
+          gender: _gender,
+          birthDate: _birthDate,
+          avatarData: _avatarData,
+          level: _levelCtrl.text.trim(),
+          recitalPiece: _recitalCtrl.text.trim(),
+          teacherComment: _teacherCommentCtrl.text.trim(),
+          lessonHistory: prevProf?.lessonHistory ?? const [],
+          progressNote: _progressCtrl.text.trim(),
+          birthdayGiftedYear: prevProf?.birthdayGiftedYear ?? (widget.existing?.birthdayGiftedYear ?? 0),
+        )
+      ];
     }
 
     final fee =
@@ -378,24 +407,39 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                 ..._memberProfiles.asMap().entries.map((entry) {
                   final idx = entry.key;
                   final m = entry.value;
+                  final mImgBytes = _decodeAvatar(m.avatarData);
+                  final subParts = <String>[
+                    m.gender == 'male' ? 'Nam' : 'Nữ',
+                    if (m.birthDate.isNotEmpty) 'Sinh ${m.birthDate.split("-").reversed.join("/")}',
+                    if (m.level.isNotEmpty) 'Trình độ: ${m.level}',
+                    if (m.progressNote.isNotEmpty) 'Đang học: ${m.progressNote}',
+                    if (m.recitalPiece.isNotEmpty) '🎤 Diễn: ${m.recitalPiece}',
+                    if (m.teacherComment.isNotEmpty) '💬 ${m.teacherComment}',
+                  ];
                   return Card(
                     margin: const EdgeInsets.only(bottom: 6),
                     child: ListTile(
                       dense: true,
-                      leading: CircleAvatar(
-                        backgroundColor: m.gender == 'male'
-                            ? Colors.blue.shade100
-                            : Colors.pink.shade100,
-                        child: Icon(
-                          m.gender == 'male' ? Icons.boy : Icons.girl,
-                          color: m.gender == 'male'
-                              ? Colors.blue.shade800
-                              : Colors.pink.shade700,
-                        ),
-                      ),
+                      leading: mImgBytes != null
+                          ? CircleAvatar(
+                              backgroundImage: MemoryImage(mImgBytes),
+                            )
+                          : CircleAvatar(
+                              backgroundColor: m.gender == 'male'
+                                  ? Colors.blue.shade100
+                                  : Colors.pink.shade100,
+                              child: Icon(
+                                m.gender == 'male' ? Icons.boy : Icons.girl,
+                                color: m.gender == 'male'
+                                    ? Colors.blue.shade800
+                                    : Colors.pink.shade700,
+                              ),
+                            ),
                       title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(
-                        '${m.gender == "male" ? "Nam" : "Nữ"}${m.birthDate.isNotEmpty ? " • Sinh ${m.birthDate.split("-").reversed.join("/")}" : ""}',
+                        subParts.join(' • '),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -404,84 +448,167 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                             icon: const Icon(Icons.edit_outlined, size: 18),
                             onPressed: () async {
                               final nameC = TextEditingController(text: m.name);
+                              final levelC = TextEditingController(text: m.level);
                               final progC = TextEditingController(text: m.progressNote);
+                              final recitalC = TextEditingController(text: m.recitalPiece);
+                              final commentC = TextEditingController(text: m.teacherComment);
                               String g = m.gender;
                               String bd = m.birthDate;
+                              String av = m.avatarData;
                               final updated = await showDialog<MemberProfile>(
                                 context: context,
                                 builder: (ctx) => StatefulBuilder(
-                                  builder: (ctx, setM) => AlertDialog(
-                                    title: const Text('Sửa thành viên trong nhóm'),
-                                    content: SingleChildScrollView(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          TextField(
-                                            controller: nameC,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Họ và tên',
-                                              border: OutlineInputBorder(),
+                                  builder: (ctx, setM) {
+                                    final dlgImgBytes = _decodeAvatar(av);
+                                    return AlertDialog(
+                                      title: const Text('Sửa thành viên trong nhóm'),
+                                      content: SingleChildScrollView(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                dlgImgBytes != null
+                                                    ? CircleAvatar(
+                                                        radius: 26,
+                                                        backgroundImage: MemoryImage(dlgImgBytes),
+                                                      )
+                                                    : CircleAvatar(
+                                                        radius: 26,
+                                                        backgroundColor: g == 'male'
+                                                            ? Colors.blue.shade100
+                                                            : Colors.pink.shade100,
+                                                        child: Icon(
+                                                          g == 'male' ? Icons.boy : Icons.girl,
+                                                          size: 28,
+                                                          color: g == 'male'
+                                                              ? Colors.blue.shade800
+                                                              : Colors.pink.shade700,
+                                                        ),
+                                                      ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: OutlinedButton.icon(
+                                                    onPressed: () async {
+                                                      final picked = await _pickCompressedAvatarData();
+                                                      if (picked != null) {
+                                                        setM(() => av = picked);
+                                                      }
+                                                    },
+                                                    icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                                                    label: Text(av.isEmpty ? 'Chọn ảnh riêng' : 'Đổi ảnh riêng'),
+                                                  ),
+                                                ),
+                                                if (av.isNotEmpty)
+                                                  IconButton(
+                                                    tooltip: 'Xóa ảnh riêng',
+                                                    icon: const Icon(Icons.close, size: 18, color: Colors.red),
+                                                    onPressed: () => setM(() => av = ''),
+                                                  ),
+                                              ],
                                             ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Row(
-                                            children: [
-                                              ChoiceChip(
-                                                label: const Text('Nam'),
-                                                selected: g == 'male',
-                                                onSelected: (_) => setM(() => g = 'male'),
+                                            const SizedBox(height: 10),
+                                            TextField(
+                                              controller: nameC,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Họ và tên',
+                                                border: OutlineInputBorder(),
                                               ),
-                                              const SizedBox(width: 8),
-                                              ChoiceChip(
-                                                label: const Text('Nữ'),
-                                                selected: g == 'female',
-                                                onSelected: (_) => setM(() => g = 'female'),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 8),
-                                          OutlinedButton.icon(
-                                            onPressed: () async {
-                                              final p = await showDatePicker(
-                                                context: ctx,
-                                                initialDate: DateTime.tryParse(bd) ?? DateTime(2015, 1, 1),
-                                                firstDate: DateTime(1950),
-                                                lastDate: DateTime.now(),
-                                              );
-                                              if (p != null) {
-                                                setM(() => bd = '${p.year}-${p.month.toString().padLeft(2, "0")}-${p.day.toString().padLeft(2, "0")}');
-                                              }
-                                            },
-                                            icon: const Icon(Icons.cake_outlined, size: 16),
-                                            label: Text('Ngày sinh: ${_fmtBirthVN(bd)}'),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          TextField(
-                                            controller: progC,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Tiến độ học riêng',
-                                              border: OutlineInputBorder(),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    actions: [
-                                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-                                      FilledButton(
-                                        onPressed: () => Navigator.pop(
-                                          ctx,
-                                          m.copyWith(
-                                            name: nameC.text.trim(),
-                                            gender: g,
-                                            birthDate: bd,
-                                            progressNote: progC.text.trim(),
-                                          ),
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              children: [
+                                                ChoiceChip(
+                                                  label: const Text('Nam'),
+                                                  selected: g == 'male',
+                                                  onSelected: (_) => setM(() => g = 'male'),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                ChoiceChip(
+                                                  label: const Text('Nữ'),
+                                                  selected: g == 'female',
+                                                  onSelected: (_) => setM(() => g = 'female'),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 8),
+                                            SizedBox(
+                                              width: double.infinity,
+                                              child: OutlinedButton.icon(
+                                                onPressed: () async {
+                                                  final p = await showDatePicker(
+                                                    context: ctx,
+                                                    initialDate: DateTime.tryParse(bd) ?? DateTime(2015, 1, 1),
+                                                    firstDate: DateTime(1950),
+                                                    lastDate: DateTime.now(),
+                                                  );
+                                                  if (p != null) {
+                                                    setM(() => bd = '${p.year}-${p.month.toString().padLeft(2, "0")}-${p.day.toString().padLeft(2, "0")}');
+                                                  }
+                                                },
+                                                icon: const Icon(Icons.cake_outlined, size: 16),
+                                                label: Text('Ngày sinh: ${_fmtBirthVN(bd)}'),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextField(
+                                              controller: levelC,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Trình độ riêng',
+                                                hintText: 'VD: Cơ bản, Nâng cao...',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextField(
+                                              controller: progC,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Bài đang học riêng',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextField(
+                                              controller: recitalC,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Bài biểu diễn sự kiện',
+                                                hintText: 'VD: Nhật Kí Của Mẹ...',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextField(
+                                              controller: commentC,
+                                              maxLines: 3,
+                                              decoration: const InputDecoration(
+                                                labelText: 'Nhận xét riêng của giáo viên',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        child: const Text('Lưu'),
                                       ),
-                                    ],
-                                  ),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+                                        FilledButton(
+                                          onPressed: () => Navigator.pop(
+                                            ctx,
+                                            m.copyWith(
+                                              name: nameC.text.trim(),
+                                              gender: g,
+                                              birthDate: bd,
+                                              avatarData: av,
+                                              level: levelC.text.trim(),
+                                              progressNote: progC.text.trim(),
+                                              recitalPiece: recitalC.text.trim(),
+                                              teacherComment: commentC.text.trim(),
+                                            ),
+                                          ),
+                                          child: const Text('Lưu'),
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               );
                               if (updated != null && updated.name.isNotEmpty) {

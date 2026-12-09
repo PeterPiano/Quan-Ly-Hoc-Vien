@@ -149,10 +149,14 @@ class AppSettings {
 
 class StorageService {
   static const _studentsKey = 'hm_students_v4_secure';
+  static const _studentsSafeBackupKey = 'hm_students_v4_safe_backup';
   static const _holidayLogsKey = 'hm_holiday_logs_v2';
   static const _paymentHistoryKey = 'hm_payment_history_v1';
   static const _syncVersionKey = 'hm_sync_version_v1';
   static const _settingsKey = 'hm_settings_v3';
+  static const _settingsSafeBackupKey = 'hm_settings_v3_safe_backup';
+  static const _pendingSyncKey = 'hm_pending_sync_v1';
+  static const _parentRequestsKey = 'hm_parent_requests_v1';
 
   Future<AppSettings> loadSettings() async {
     try {
@@ -161,17 +165,35 @@ class StorageService {
       if (raw != null && raw.isNotEmpty) {
         return AppSettings.fromMap(json.decode(raw) as Map<String, dynamic>);
       }
+      final bak = prefs.getString(_settingsSafeBackupKey);
+      if (bak != null && bak.isNotEmpty) {
+        return AppSettings.fromMap(json.decode(bak) as Map<String, dynamic>);
+      }
       return const AppSettings();
     } catch (_) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final bak = prefs.getString(_settingsSafeBackupKey);
+        if (bak != null && bak.isNotEmpty) {
+          return AppSettings.fromMap(json.decode(bak) as Map<String, dynamic>);
+        }
+      } catch (_) {}
       return const AppSettings();
     }
   }
 
-  Future<void> saveSettings(AppSettings settings) async {
+  Future<bool> saveSettings(AppSettings settings) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_settingsKey, json.encode(settings.toMap()));
-    } catch (_) {}
+      final encoded = json.encode(settings.toMap());
+      final ok = await prefs.setString(_settingsKey, encoded);
+      if (ok) {
+        await prefs.setString(_settingsSafeBackupKey, encoded);
+      }
+      return ok;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<int> loadSyncVersion() async {
@@ -190,29 +212,69 @@ class StorageService {
     } catch (_) {}
   }
 
-  Future<List<Student>> loadStudents() async {
+  Future<bool> loadPendingSync() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_studentsKey) ??
-          prefs.getString('hm_students_v3_nov2026');
-      if (raw != null && raw.isNotEmpty) {
-        final List<dynamic> decoded = json.decode(raw);
-        return decoded
-            .map((e) => Student.fromMap(e as Map<String, dynamic>))
-            .toList();
-      }
+      return prefs.getBool(_pendingSyncKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> savePendingSync(bool pending) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_pendingSyncKey, pending);
     } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> loadParentRequests() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_parentRequestsKey);
+      if (raw == null || raw.isEmpty) return [];
+      final decoded = json.decode(raw) as List<dynamic>;
+      return decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveParentRequests(List<Map<String, dynamic>> reqs) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_parentRequestsKey, json.encode(reqs));
+    } catch (_) {}
+  }
+
+  Future<List<Student>> loadStudents() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in [_studentsKey, _studentsSafeBackupKey, 'hm_students_v3_nov2026']) {
+      try {
+        final raw = prefs.getString(key);
+        if (raw != null && raw.isNotEmpty) {
+          final List<dynamic> decoded = json.decode(raw);
+          return decoded
+              .map((e) => Student.fromMap(e as Map<String, dynamic>))
+              .toList();
+        }
+      } catch (_) {}
+    }
     return [];
   }
 
-  Future<void> saveStudents(List<Student> students) async {
+  Future<bool> saveStudents(List<Student> students) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _studentsKey,
-        json.encode(students.map((s) => s.toMap()).toList()),
-      );
-    } catch (_) {}
+      final encoded = json.encode(students.map((s) => s.toMap()).toList());
+      final ok = await prefs.setString(_studentsKey, encoded);
+      if (ok) {
+        await prefs.setString(_studentsSafeBackupKey, encoded);
+      }
+      return ok;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<HolidayLog>> loadHolidayLogs() async {
@@ -229,14 +291,16 @@ class StorageService {
     }
   }
 
-  Future<void> saveHolidayLogs(List<HolidayLog> logs) async {
+  Future<bool> saveHolidayLogs(List<HolidayLog> logs) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
+      return await prefs.setString(
         _holidayLogsKey,
         json.encode(logs.map((e) => e.toMap()).toList()),
       );
-    } catch (_) {}
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<PaymentTransaction>> loadPaymentHistory() async {
@@ -253,13 +317,15 @@ class StorageService {
     }
   }
 
-  Future<void> savePaymentHistory(List<PaymentTransaction> history) async {
+  Future<bool> savePaymentHistory(List<PaymentTransaction> history) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
+      return await prefs.setString(
         _paymentHistoryKey,
         json.encode(history.map((e) => e.toMap()).toList()),
       );
-    } catch (_) {}
+    } catch (_) {
+      return false;
+    }
   }
 }

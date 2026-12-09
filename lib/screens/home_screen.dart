@@ -35,6 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<PaymentTransaction> _paymentHistory = [];
   Map<String, dynamic> _parentLoginStats = {};
   List<Map<String, dynamic>> _parentLoginLogs = [];
+  List<Map<String, dynamic>> _parentRequests = [];
+  bool _hasPendingSync = false;
   int _syncVersion = 0;
   String _syncStatus = 'disconnected'; // disconnected | connected | error
   int _tabIndex = 0;
@@ -70,6 +72,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final logs = await _storage.loadHolidayLogs();
       final history = await _storage.loadPaymentHistory();
       final ver = await _storage.loadSyncVersion();
+      final pReqs = await _storage.loadParentRequests();
+      final pending = await _storage.loadPendingSync();
       if (!mounted) return;
       setState(() {
         _settings = settings;
@@ -77,13 +81,19 @@ class _HomeScreenState extends State<HomeScreen> {
         _holidayLogs = logs;
         _paymentHistory = history;
         _syncVersion = ver;
+        _parentRequests = pReqs;
+        _hasPendingSync = pending;
         _loading = false;
       });
       NotificationService.instance
           .syncAll(students, settings.centerName)
           .catchError((_) {});
       if (settings.hasGoogleSync) {
-        _verifyAndPullGoogle(silent: true);
+        if (pending) {
+          _pushToGoogle(silent: true);
+        } else {
+          _verifyAndPullGoogle(silent: true);
+        }
       }
     } catch (_) {
       if (!mounted) return;
@@ -92,7 +102,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _persistAll({bool pushCloud = true}) async {
-    await _storage.saveStudents(_students);
+    final savedOk = await _storage.saveStudents(_students);
+    if (!savedOk && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.red,
+          content: Text('⚠️ Cảnh báo: Bộ nhớ máy đầy hoặc lỗi lưu! Hãy sao lưu JSON hoặc đồng bộ Google ngay.'),
+        ),
+      );
+    }
     await _storage.saveHolidayLogs(_holidayLogs);
     await _storage.savePaymentHistory(_paymentHistory);
     NotificationService.instance
@@ -127,8 +145,14 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _syncVersion = res.syncVersion;
         _syncStatus = 'connected';
+        _hasPendingSync = false;
+        if (res.parentRequests != null) _parentRequests = res.parentRequests!;
       });
       await _storage.saveSyncVersion(_syncVersion);
+      await _storage.savePendingSync(false);
+      if (res.parentRequests != null) {
+        await _storage.saveParentRequests(res.parentRequests!);
+      }
       if (!silent) _snack(res.message);
     } else if (res.conflict) {
       setState(() => _syncStatus = 'connected');
@@ -156,8 +180,12 @@ class _HomeScreenState extends State<HomeScreen> {
         await _pushToGoogle(silent: false, force: true);
       }
     } else {
-      setState(() => _syncStatus = 'error');
-      if (!silent) _snack(res.message);
+      setState(() {
+        _syncStatus = 'error';
+        _hasPendingSync = true;
+      });
+      await _storage.savePendingSync(true);
+      if (!silent) _snack('${res.message} (Đã lưu hàng đợi, sẽ tự đẩy lại khi có mạng)');
     }
   }
 
@@ -173,6 +201,10 @@ class _HomeScreenState extends State<HomeScreen> {
         if (res.paymentHistory != null) _paymentHistory = res.paymentHistory!;
       if (res.parentLoginStats != null) _parentLoginStats = res.parentLoginStats!;
       if (res.parentLoginLogs != null) _parentLoginLogs = res.parentLoginLogs!;
+      if (res.parentRequests != null) {
+        _parentRequests = res.parentRequests!;
+        _storage.saveParentRequests(res.parentRequests!);
+      }
         _syncVersion = res.syncVersion;
         _syncStatus = 'connected';
       });
@@ -1771,6 +1803,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalGroups = _students.where((s) => s.isGroup).length;
     final upcomingBirthdays = UpcomingBirthday.collectUpcoming(_students, windowDays: 14);
     final ungiftedBirthdayCount = upcomingBirthdays.where((b) => !b.isGifted).length;
+    final pendingParentReqCount = _parentRequests.where((r) => (r['status'] ?? 'pending') == 'pending').length;
     final paidRevenue = all
         .where((e) => e.$2.isPaid && !e.$2.isExempt)
         .fold<double>(0, (sum, e) => sum + e.$2.finalFee);
@@ -1871,8 +1904,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           NavigationDestination(
             icon: Badge(
-              isLabelVisible: (reminderList.length + ungiftedBirthdayCount) > 0,
-              label: Text('${reminderList.length + ungiftedBirthdayCount}'),
+              isLabelVisible: (reminderList.length + ungiftedBirthdayCount + pendingParentReqCount) > 0,
+              label: Text('${reminderList.length + ungiftedBirthdayCount + pendingParentReqCount}'),
               child: const Icon(Icons.notifications_outlined),
             ),
             label: 'Lịch nhắc',
@@ -2770,6 +2803,128 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (_parentRequests.isNotEmpty) ...[
+          Card(
+            color: Colors.lightBlue.shade50,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  const Text('📩', style: TextStyle(fontSize: 22)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Yêu cầu & Phản hồi từ Phụ Huynh (${_parentRequests.where((r) => (r['status'] ?? 'pending') == 'pending').length} chờ duyệt)',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.lightBlue.shade900,
+                          ),
+                        ),
+                        Text(
+                          'Tin nhắn xin nghỉ học, đổi lịch và phản hồi nhận xét từ Cổng Phụ Huynh.',
+                          style: TextStyle(fontSize: 12, color: Colors.lightBlue.shade800),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          ..._parentRequests.take(20).map((req) {
+            final type = (req['type'] ?? 'leave').toString();
+            final label = type == 'reschedule'
+                ? '🔄 Xin đổi lịch'
+                : (type == 'feedback' ? '💬 Phản hồi nhận xét' : '🏖️ Xin nghỉ học');
+            final isDone = (req['status'] ?? 'pending') != 'pending';
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.lightBlue.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.lightBlue.shade900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            (req['studentName'] ?? '').toString(),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ),
+                        Text(
+                          (req['createdAt'] ?? '').toString(),
+                          style: const TextStyle(fontSize: 10.5, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                    if ((req['requestedDate'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '📅 Ngày dự kiến: ${req['requestedDate']}',
+                        style: const TextStyle(fontSize: 12, color: Colors.indigo, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Text((req['content'] ?? '').toString(), style: const TextStyle(fontSize: 12.5)),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: isDone
+                          ? const Chip(
+                              avatar: Icon(Icons.check_circle, size: 15, color: Colors.green),
+                              label: Text('Đã xác nhận', style: TextStyle(fontSize: 11)),
+                            )
+                          : FilledButton.tonalIcon(
+                              onPressed: () async {
+                                final r = await GoogleSyncService.updateParentRequestStatus(
+                                  settings: _settings,
+                                  requestId: (req['id'] ?? '').toString(),
+                                );
+                                if (!mounted) return;
+                                if (r.ok) {
+                                  setState(() {
+                                    if (r.parentRequests != null) {
+                                      _parentRequests = r.parentRequests!;
+                                    } else {
+                                      req['status'] = 'approved';
+                                    }
+                                  });
+                                  await _storage.saveParentRequests(_parentRequests);
+                                }
+                                _snack(r.message);
+                              },
+                              icon: const Icon(Icons.check, size: 15),
+                              label: const Text('Xác nhận', style: TextStyle(fontSize: 12)),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 12),
+        ],
         Card(
           color: Colors.pink.shade50,
           child: Padding(
@@ -2847,6 +3002,32 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             trailing: const Icon(Icons.edit),
             onTap: _editCenterAndBankDialog,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: Colors.green.shade50,
+          child: ListTile(
+            leading: Icon(Icons.cloud_done_outlined, color: Colors.green.shade700),
+            title: const Text(
+              'Sao lưu đầy đủ lên Google Drive',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            subtitle: Text(
+              _hasPendingSync
+                  ? '⏳ Có thay đổi chờ đồng bộ khi có mạng • Tự giữ 30 ngày trên Drive'
+                  : 'Tự động lưu bản JSON đầy đủ (gồm ảnh) mỗi ngày, giữ 30 ngày',
+              style: const TextStyle(fontSize: 12),
+            ),
+            trailing: FilledButton.tonal(
+              onPressed: () async {
+                _snack('Đang sao lưu bản đầy đủ lên Google Drive...');
+                final res = await GoogleSyncService.triggerDriveBackup(_settings);
+                if (!mounted) return;
+                _snack(res.message);
+              },
+              child: const Text('Lưu ngay'),
+            ),
           ),
         ),
         const SizedBox(height: 8),

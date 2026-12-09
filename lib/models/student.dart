@@ -252,29 +252,34 @@ class MemberProfile {
   final String teacherComment;
   final List<LessonLog> lessonHistory;
   final String progressNote;
+  final int birthdayGiftedYear;
 
   MemberProfile({
     required this.name,
     this.gender = 'female',
     this.birthDate = '',
+    this.birthdayGiftedYear = 0,
     this.avatarData = '',
     this.level = '',
     this.recitalPiece = '',
     this.teacherComment = '',
     List<LessonLog>? lessonHistory,
     this.progressNote = '',
+    this.birthdayGiftedYear = 0,
   }) : lessonHistory = lessonHistory ?? const [];
 
   MemberProfile copyWith({
     String? name,
     String? gender,
     String? birthDate,
+    int? birthdayGiftedYear,
     String? avatarData,
     String? level,
     String? recitalPiece,
     String? teacherComment,
     List<LessonLog>? lessonHistory,
     String? progressNote,
+    int? birthdayGiftedYear,
   }) =>
       MemberProfile(
         name: name ?? this.name,
@@ -286,24 +291,28 @@ class MemberProfile {
         teacherComment: teacherComment ?? this.teacherComment,
         lessonHistory: lessonHistory ?? this.lessonHistory,
         progressNote: progressNote ?? this.progressNote,
+        birthdayGiftedYear: birthdayGiftedYear ?? this.birthdayGiftedYear,
       );
 
   Map<String, dynamic> toMap() => {
         'name': name,
         'gender': gender,
         'birthDate': birthDate,
+        'birthdayGiftedYear': birthdayGiftedYear,
         'avatarData': avatarData,
         'level': level,
         'recitalPiece': recitalPiece,
         'teacherComment': teacherComment,
         'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
+        'birthdayGiftedYear': birthdayGiftedYear,
       };
 
   factory MemberProfile.fromMap(Map<String, dynamic> map) => MemberProfile(
         name: (map['name'] as String?) ?? '',
         gender: (map['gender'] as String?) ?? 'female',
         birthDate: (map['birthDate'] as String?) ?? '',
+        birthdayGiftedYear: (map['birthdayGiftedYear'] as num?)?.toInt() ?? 0,
         avatarData: (map['avatarData'] as String?) ?? '',
         level: (map['level'] as String?) ?? '',
         recitalPiece: (map['recitalPiece'] as String?) ?? '',
@@ -314,6 +323,7 @@ class MemberProfile {
                 .toList()
             : const [],
         progressNote: (map['progressNote'] as String?) ?? '',
+        birthdayGiftedYear: (map['birthdayGiftedYear'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -402,6 +412,7 @@ class Student {
   final String parentTitle;
   final String gender; // 'male' | 'female'
   final String birthDate; // YYYY-MM-DD
+  final int birthdayGiftedYear;
   final String avatarData; // base64 or data URI
   final bool isDropped;
   final List<MemberProfile> memberProfiles;
@@ -528,6 +539,7 @@ class Student {
       parentTitle: parentTitle ?? this.parentTitle,
       gender: gender ?? this.gender,
       birthDate: birthDate ?? this.birthDate,
+      birthdayGiftedYear: birthdayGiftedYear ?? this.birthdayGiftedYear,
       avatarData: avatarData ?? this.avatarData,
       isDropped: isDropped ?? this.isDropped,
       memberProfiles: memberProfiles ?? this.memberProfiles,
@@ -614,4 +626,127 @@ class Student {
 
   String toJson() => json.encode(toMap());
   factory Student.fromJson(String source) => Student.fromMap(json.decode(source));
+}
+
+
+class UpcomingBirthday {
+  final Student student;
+  final int memberIndex; // -1 for individual student, >=0 for family group member
+  final String personName;
+  final String groupLabel;
+  final DateTime nextDate;
+  final int daysUntil;
+  final int turningAge;
+  final int targetYear;
+  final bool isGifted;
+
+  const UpcomingBirthday({
+    required this.student,
+    required this.memberIndex,
+    required this.personName,
+    required this.groupLabel,
+    required this.nextDate,
+    required this.daysUntil,
+    required this.turningAge,
+    required this.targetYear,
+    required this.isGifted,
+  });
+
+  static ({int y, int m, int d})? parseBirthParts(String raw) {
+    final s = raw.trim();
+    if (s.isEmpty) return null;
+    final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(s);
+    if (iso != null) {
+      final y = int.tryParse(iso.group(1)!) ?? 0;
+      final m = int.tryParse(iso.group(2)!) ?? 0;
+      final d = int.tryParse(iso.group(3)!) ?? 0;
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return (y: y, m: m, d: d);
+    }
+    final vn = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(s);
+    if (vn != null) {
+      final d = int.tryParse(vn.group(1)!) ?? 0;
+      final m = int.tryParse(vn.group(2)!) ?? 0;
+      final y = int.tryParse(vn.group(3)!) ?? 0;
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return (y: y, m: m, d: d);
+    }
+    return null;
+  }
+
+  static DateTime _birthdayInYear(int year, int month, int day) {
+    final lastDay = DateTime(year, month + 1, 0).day;
+    return DateTime(year, month, day > lastDay ? lastDay : day);
+  }
+
+  static DateTime? computeNextBirthday(String rawBirthDate, DateTime today) {
+    final p = parseBirthParts(rawBirthDate);
+    if (p == null) return null;
+    var candidate = _birthdayInYear(today.year, p.m, p.d);
+    if (candidate.isBefore(today)) {
+      candidate = _birthdayInYear(today.year + 1, p.m, p.d);
+    }
+    return candidate;
+  }
+
+  static List<UpcomingBirthday> collectUpcoming(
+    List<Student> students, {
+    int windowDays = 14,
+  }) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final results = <UpcomingBirthday>[];
+
+    void checkPerson(
+      Student s,
+      int mIdx,
+      String name,
+      String birthDate,
+      int giftedYear,
+    ) {
+      final parts = parseBirthParts(birthDate);
+      if (parts == null) return;
+      final nextDate = computeNextBirthday(birthDate, today);
+      if (nextDate == null) return;
+      final diff = nextDate.difference(today).inDays;
+      if (diff < 0 || diff > windowDays) return;
+      final targetYear = nextDate.year;
+      final turningAge =
+          (parts.y > 1900 && targetYear > parts.y) ? (targetYear - parts.y) : 0;
+      results.add(
+        UpcomingBirthday(
+          student: s,
+          memberIndex: mIdx,
+          personName: name.isNotEmpty ? name : s.fullName,
+          groupLabel: s.isGroup
+              ? (s.groupName.isNotEmpty ? s.groupName : s.fullName)
+              : '',
+          nextDate: nextDate,
+          daysUntil: diff,
+          turningAge: turningAge,
+          targetYear: targetYear,
+          isGifted: giftedYear == targetYear,
+        ),
+      );
+    }
+
+    for (final s in students) {
+      if (s.isDropped) continue;
+      if (s.isGroup && s.memberProfiles.isNotEmpty) {
+        for (int i = 0; i < s.memberProfiles.length; i++) {
+          final mp = s.memberProfiles[i];
+          if (mp.birthDate.isNotEmpty) {
+            checkPerson(s, i, mp.name, mp.birthDate, mp.birthdayGiftedYear);
+          }
+        }
+      } else if (s.birthDate.isNotEmpty) {
+        checkPerson(s, -1, s.fullName, s.birthDate, s.birthdayGiftedYear);
+      }
+    }
+
+    results.sort((a, b) {
+      final c = a.daysUntil.compareTo(b.daysUntil);
+      if (c != 0) return c;
+      return a.personName.toLowerCase().compareTo(b.personName.toLowerCase());
+    });
+    return results;
+  }
 }

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -297,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final sponsors = List<Map<String, dynamic>>.from(
       _settings.eventSponsors.map((e) => Map<String, dynamic>.from(e)),
     );
+    int editingSponsorIdx = -1;
     final spNameCtrl = TextEditingController();
     final spAmtCtrl = TextEditingController();
     final spGiftCtrl = TextEditingController();
@@ -460,12 +463,58 @@ class _HomeScreenState extends State<HomeScreen> {
                   onChanged: (v) => setDState(() => portalTheme = v ?? 'none'),
                 ),
                 const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '🏆 Bảng Vàng ủng hộ (${sponsors.length} phụ huynh)',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '🏆 Bảng Vàng ủng hộ (${sponsors.length} phụ huynh)',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                      ),
+                    ),
+                    if (sponsors.isNotEmpty)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.red.shade700,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: ctx,
+                            builder: (c2) => AlertDialog(
+                              title: const Text('Xóa hết danh sách?'),
+                              content: Text(
+                                'Bạn có chắc chắn muốn xóa toàn bộ ${sponsors.length} phụ huynh trong danh sách ủng hộ không?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(c2, false),
+                                  child: const Text('Hủy'),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                                  onPressed: () => Navigator.pop(c2, true),
+                                  child: const Text('Xóa hết'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            setDState(() {
+                              sponsors.clear();
+                              editingSponsorIdx = -1;
+                              spNameCtrl.clear();
+                              spAmtCtrl.clear();
+                              spGiftCtrl.clear();
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.delete_sweep_outlined, size: 15),
+                        label: const Text('Xóa hết', style: TextStyle(fontSize: 11.5)),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -504,51 +553,169 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.tonalIcon(
-                    onPressed: () {
-                      final nm = spNameCtrl.text.trim();
-                      if (nm.isEmpty) return;
-                      final amt = int.tryParse(spAmtCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-                      setDState(() {
-                        sponsors.add({
-                          'id': 'sp_${DateTime.now().millisecondsSinceEpoch}',
-                          'name': nm,
-                          'amount': amt,
-                          'giftNote': spGiftCtrl.text.trim(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (editingSponsorIdx >= 0) ...[
+                      TextButton(
+                        onPressed: () => setDState(() {
+                          editingSponsorIdx = -1;
+                          spNameCtrl.clear();
+                          spAmtCtrl.clear();
+                          spGiftCtrl.clear();
+                        }),
+                        child: const Text('Hủy sửa', style: TextStyle(fontSize: 12)),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        final nm = spNameCtrl.text.trim();
+                        if (nm.isEmpty) return;
+                        final amt = int.tryParse(spAmtCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                        setDState(() {
+                          if (editingSponsorIdx >= 0 && editingSponsorIdx < sponsors.length) {
+                            sponsors[editingSponsorIdx] = {
+                              ...sponsors[editingSponsorIdx],
+                              'name': nm,
+                              'amount': amt,
+                              'giftNote': spGiftCtrl.text.trim(),
+                            };
+                            editingSponsorIdx = -1;
+                          } else {
+                            sponsors.add({
+                              'id': 'sp_${DateTime.now().millisecondsSinceEpoch}',
+                              'name': nm,
+                              'amount': amt,
+                              'giftNote': spGiftCtrl.text.trim(),
+                            });
+                          }
+                          spNameCtrl.clear();
+                          spAmtCtrl.clear();
+                          spGiftCtrl.clear();
                         });
-                        spNameCtrl.clear();
-                        spAmtCtrl.clear();
-                        spGiftCtrl.clear();
-                      });
-                    },
-                    icon: const Icon(Icons.add, size: 15),
-                    label: const Text('Thêm ủng hộ', style: TextStyle(fontSize: 12)),
-                  ),
+                      },
+                      icon: Icon(editingSponsorIdx >= 0 ? Icons.save_outlined : Icons.add, size: 15),
+                      label: Text(
+                        editingSponsorIdx >= 0 ? 'Lưu thay đổi' : 'Thêm ủng hộ',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
                 ...sponsors.asMap().entries.map(
-                      (entry) => ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          '${entry.key + 1}. ${entry.value['name'] ?? ''}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          [
-                            if (((entry.value['amount'] as num?) ?? 0) > 0)
-                              '${NumberFormat('#,###', 'vi_VN').format(entry.value['amount'])} đ',
-                            if ((entry.value['giftNote'] ?? '').toString().isNotEmpty)
-                              '${entry.value['giftNote']}',
-                          ].join(' • '),
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close, size: 16, color: Colors.red),
-                          onPressed: () => setDState(() => sponsors.removeAt(entry.key)),
-                        ),
-                      ),
+                      (entry) {
+                        final idx = entry.key;
+                        final sp = entry.value;
+                        final isEditing = editingSponsorIdx == idx;
+                        return Container(
+                          margin: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isEditing ? Colors.indigo.shade50 : Colors.amber.shade50.withOpacity(0.5),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isEditing ? Colors.indigo.shade300 : Colors.amber.shade200,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${idx + 1}. ${sp['name'] ?? ''}',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                    if (((sp['amount'] as num?) ?? 0) > 0 ||
+                                        (sp['giftNote'] ?? '').toString().isNotEmpty)
+                                      Text(
+                                        [
+                                          if (((sp['amount'] as num?) ?? 0) > 0)
+                                            '${NumberFormat('#,###', 'vi_VN').format(sp['amount'])} đ',
+                                          if ((sp['giftNote'] ?? '').toString().isNotEmpty)
+                                            '${sp['giftNote']}',
+                                        ].join(' • '),
+                                        style: const TextStyle(fontSize: 11, color: Colors.black54),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                tooltip: 'Chuyển lên',
+                                icon: const Icon(Icons.arrow_upward, size: 15),
+                                onPressed: idx > 0
+                                    ? () => setDState(() {
+                                          final tmp = sponsors[idx - 1];
+                                          sponsors[idx - 1] = sponsors[idx];
+                                          sponsors[idx] = tmp;
+                                          if (editingSponsorIdx == idx) {
+                                            editingSponsorIdx = idx - 1;
+                                          } else if (editingSponsorIdx == idx - 1) {
+                                            editingSponsorIdx = idx;
+                                          }
+                                        })
+                                    : null,
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                tooltip: 'Chuyển xuống',
+                                icon: const Icon(Icons.arrow_downward, size: 15),
+                                onPressed: idx < sponsors.length - 1
+                                    ? () => setDState(() {
+                                          final tmp = sponsors[idx + 1];
+                                          sponsors[idx + 1] = sponsors[idx];
+                                          sponsors[idx] = tmp;
+                                          if (editingSponsorIdx == idx) {
+                                            editingSponsorIdx = idx + 1;
+                                          } else if (editingSponsorIdx == idx + 1) {
+                                            editingSponsorIdx = idx;
+                                          }
+                                        })
+                                    : null,
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                tooltip: 'Chỉnh sửa',
+                                icon: const Icon(Icons.edit_outlined, size: 15, color: Colors.indigo),
+                                onPressed: () => setDState(() {
+                                  editingSponsorIdx = idx;
+                                  spNameCtrl.text = (sp['name'] ?? '').toString();
+                                  final a = ((sp['amount'] as num?) ?? 0).toInt();
+                                  spAmtCtrl.text = a > 0 ? '$a' : '';
+                                  spGiftCtrl.text = (sp['giftNote'] ?? '').toString();
+                                }),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                tooltip: 'Xóa',
+                                icon: const Icon(Icons.close, size: 15, color: Colors.red),
+                                onPressed: () => setDState(() {
+                                  sponsors.removeAt(idx);
+                                  if (editingSponsorIdx == idx) {
+                                    editingSponsorIdx = -1;
+                                    spNameCtrl.clear();
+                                    spAmtCtrl.clear();
+                                    spGiftCtrl.clear();
+                                  } else if (editingSponsorIdx > idx) {
+                                    editingSponsorIdx--;
+                                  }
+                                }),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
               ],
             ),
@@ -1569,17 +1736,41 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final all = _allEnrollments;
+    bool hasFollowupCourse(Student s, CourseEnrollment c) {
+      final endDay = CourseEnrollment.dateOnly(c.endDate);
+      return s.courses.any((other) =>
+          other.id != c.id &&
+          other.status != CourseStatus.completed &&
+          other.status != CourseStatus.preserved &&
+          !CourseEnrollment.dateOnly(other.startDate).isBefore(endDay));
+    }
+
     final reminderList = all
-        .where((e) =>
-            !e.$1.isDropped &&
-            !e.$2.isPaid &&
-            !e.$2.isExempt &&
-            e.$2.status != CourseStatus.completed &&
-            e.$2.status != CourseStatus.preserved)
+        .where((e) {
+          if (e.$1.isDropped) return false;
+          final c = e.$2;
+          if (c.isExempt ||
+              c.status == CourseStatus.completed ||
+              c.status == CourseStatus.preserved) {
+            return false;
+          }
+          final rem = c.remainingDays();
+          // 1. Chưa nộp học phí: chỉ nhắc khi quá hạn (< 0) hoặc còn <= 10 ngày đến hạn
+          if (!c.isPaid) return rem <= 10;
+          // 2. Đã nộp học phí & đang học: chỉ nhắc khi sắp hết khóa (<= 10 ngày) và chưa tạo khóa kế tiếp
+          if (c.status == CourseStatus.active &&
+              rem <= 10 &&
+              !hasFollowupCourse(e.$1, c)) {
+            return true;
+          }
+          return false;
+        })
         .toList()
       ..sort((a, b) => a.$2.remainingDays().compareTo(b.$2.remainingDays()));
     final totalPeople = _students.where((s) => !s.isDropped).fold<int>(0, (sum, s) => sum + s.headcount);
     final totalGroups = _students.where((s) => s.isGroup).length;
+    final upcomingBirthdays = UpcomingBirthday.collectUpcoming(_students, windowDays: 14);
+    final ungiftedBirthdayCount = upcomingBirthdays.where((b) => !b.isGifted).length;
     final paidRevenue = all
         .where((e) => e.$2.isPaid && !e.$2.isExempt)
         .fold<double>(0, (sum, e) => sum + e.$2.finalFee);
@@ -1640,6 +1831,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 _buildDashboard(
                   reminderList,
+                  upcomingBirthdays,
                   totalPeople,
                   totalGroups,
                   paidRevenue,
@@ -1647,7 +1839,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 _buildStudentList(),
                 _buildScheduleAndAttendanceTab(),
-                _buildRemindersTab(reminderList),
+                _buildRemindersTab(reminderList, upcomingBirthdays),
                 _buildSettingsTab(),
               ],
             ),
@@ -1679,8 +1871,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           NavigationDestination(
             icon: Badge(
-              isLabelVisible: reminderList.isNotEmpty,
-              label: Text('${reminderList.length}'),
+              isLabelVisible: (reminderList.length + ungiftedBirthdayCount) > 0,
+              label: Text('${reminderList.length + ungiftedBirthdayCount}'),
               child: const Icon(Icons.notifications_outlined),
             ),
             label: 'Lịch nhắc',
@@ -1696,6 +1888,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildDashboard(
     List<(Student, CourseEnrollment)> reminderList,
+    List<UpcomingBirthday> upcomingBirthdays,
     int totalPeople,
     int totalGroups,
     double paidRevenue,
@@ -1798,6 +1991,38 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '🎂 Sinh nhật sắp tới 14 ngày (${upcomingBirthdays.length})',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold, color: Colors.pink.shade700),
+            ),
+            if (upcomingBirthdays.isNotEmpty)
+              TextButton(
+                onPressed: () => setState(() => _tabIndex = 3),
+                child: const Text('Xem tất cả'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (upcomingBirthdays.isEmpty)
+          Card(
+            color: Colors.pink.shade50.withOpacity(0.5),
+            child: const Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                '🎂 Chưa có học viên nào sinh nhật trong 14 ngày tới. Hãy nhập ngày sinh trong hồ sơ học viên để hệ thống tự nhắc nhé!',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ),
+          )
+        else
+          ...upcomingBirthdays.take(5).map(_buildBirthdayCard),
         const SizedBox(height: 14),
         Text(
           'Cần nhắc học phí & khóa tiếp theo (${reminderList.length})',
@@ -2396,12 +2621,214 @@ class _HomeScreenState extends State<HomeScreen> {
     return nested ? card : Card(margin: const EdgeInsets.only(bottom: 8), child: card);
   }
 
-  Widget _buildRemindersTab(List<(Student, CourseEnrollment)> reminderList) {
+  Future<void> _toggleBirthdayGift(UpcomingBirthday item) async {
+    final idx = _students.indexWhere((x) => x.id == item.student.id);
+    if (idx == -1) return;
+    final s = _students[idx];
+    final newYear = item.isGifted ? 0 : item.targetYear;
+    setState(() {
+      if (item.memberIndex >= 0 && item.memberIndex < s.memberProfiles.length) {
+        final updatedProfiles = [...s.memberProfiles];
+        updatedProfiles[item.memberIndex] =
+            updatedProfiles[item.memberIndex].copyWith(birthdayGiftedYear: newYear);
+        _students[idx] = s.copyWith(memberProfiles: updatedProfiles);
+      } else {
+        _students[idx] = s.copyWith(birthdayGiftedYear: newYear);
+      }
+    });
+    await _persistAll();
+    _snack(newYear > 0
+        ? '🎁 Đã đánh dấu chuẩn bị / tặng quà sinh nhật cho ${item.personName}!'
+        : 'Đã bỏ đánh dấu tặng quà sinh nhật.');
+  }
+
+  Future<void> _sendBirthdayZalo(UpcomingBirthday item) async {
+    final centerName =
+        _settings.centerName.isNotEmpty ? _settings.centerName : 'Hùng Music Academy';
+    final agePhrase = item.turningAge > 0
+        ? ' bước sang tuổi ${item.turningAge}'
+        : ' bước sang tuổi mới';
+    final msg =
+        '🎂 $centerName xin gửi lời chúc mừng sinh nhật thật vui vẻ và ấm áp đến em ${item.personName}! Chúc em$agePhrase luôn mạnh khỏe, chăm ngoan, học thật giỏi và ngày càng tỏa sáng cùng âm nhạc nhé! 🎹🎶🎉';
+    await Clipboard.setData(ClipboardData(text: msg));
+    final firstPhone = item.student.phone
+        .split(RegExp(r'[,;/]+'))
+        .first
+        .replaceAll(RegExp(r'\D'), '');
+    if (firstPhone.isNotEmpty) {
+      _snack('Đã sao chép lời chúc sinh nhật! Đang mở Zalo...');
+      final uri = Uri.parse('https://zalo.me/$firstPhone');
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      _snack('Đã sao chép lời chúc sinh nhật! (Học viên chưa có SĐT)');
+    }
+  }
+
+  Widget _buildBirthdayCard(UpcomingBirthday item) {
+    final df = DateFormat('dd/MM/yyyy');
+    final isToday = item.daysUntil == 0;
+    final badgeText = isToday
+        ? '🎉 Hôm nay!'
+        : (item.daysUntil == 1 ? '🎂 Ngày mai' : 'Còn ${item.daysUntil} ngày');
+    final badgeColor = isToday
+        ? Colors.pink.shade600
+        : (item.daysUntil == 1 ? Colors.orange.shade700 : Colors.pink.shade400);
+    final ageText = item.turningAge > 0 ? ' • Tròn ${item.turningAge} tuổi' : '';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: isToday ? Colors.pink.shade50 : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: isToday ? Colors.pink.shade300 : Colors.pink.shade100,
+          width: isToday ? 1.5 : 1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: Colors.pink.shade100,
+                  child: Text(isToday ? '🎉' : '🎂', style: const TextStyle(fontSize: 18)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.personName,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                      Text(
+                        '📅 ${df.format(item.nextDate)}$ageText${item.groupLabel.isNotEmpty ? ' • Nhóm: ${item.groupLabel}' : ''}',
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ActionChip(
+                  avatar: Icon(
+                    item.isGifted ? Icons.check_circle : Icons.card_giftcard,
+                    size: 16,
+                    color: item.isGifted ? Colors.green.shade700 : Colors.pink.shade700,
+                  ),
+                  backgroundColor: item.isGifted ? Colors.green.shade50 : Colors.pink.shade50,
+                  label: Text(
+                    item.isGifted ? 'Đã tặng quà (${item.targetYear})' : 'Đánh dấu đã tặng quà',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: item.isGifted ? Colors.green.shade800 : Colors.pink.shade800,
+                    ),
+                  ),
+                  onPressed: () => _toggleBirthdayGift(item),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _sendBirthdayZalo(item),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 15),
+                  label: const Text('Chúc Zalo'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRemindersTab(
+    List<(Student, CourseEnrollment)> reminderList,
+    List<UpcomingBirthday> upcomingBirthdays,
+  ) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: reminderList.isEmpty
-          ? [const Center(child: Text('Không có khóa học nào cần nhắc.'))]
-          : reminderList.map((e) => _buildCourseCard(e.$1, e.$2)).toList(),
+      children: [
+        Card(
+          color: Colors.pink.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Text('🎂', style: TextStyle(fontSize: 22)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Lịch nhắc sinh nhật sắp tới 14 ngày (${upcomingBirthdays.length})',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.pink.shade900,
+                        ),
+                      ),
+                      Text(
+                        'Tự động báo trên điện thoại trước 3 ngày & đúng 08:00 sáng ngày sinh nhật.',
+                        style: TextStyle(fontSize: 12, color: Colors.pink.shade800),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (upcomingBirthdays.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Chưa có học viên nào sinh nhật trong 14 ngày tới.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          )
+        else
+          ...upcomingBirthdays.map(_buildBirthdayCard),
+        const SizedBox(height: 16),
+        Text(
+          'Học phí sắp hết hạn / Chưa nộp (${reminderList.length})',
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        if (reminderList.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(child: Text('Không có khóa học nào cần nhắc.')),
+          )
+        else
+          ...reminderList.map((e) => _buildCourseCard(e.$1, e.$2)),
+      ],
     );
   }
 
@@ -2508,11 +2935,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   return mp.copyWith(
                     avatarData: mp.avatarData.isNotEmpty ? mp.avatarData : prevMp.avatarData,
                     birthDate: mp.birthDate.isNotEmpty ? mp.birthDate : prevMp.birthDate,
+                    birthdayGiftedYear: mp.birthdayGiftedYear > 0 ? mp.birthdayGiftedYear : prevMp.birthdayGiftedYear,
                   );
                 }).toList();
                 return ns.copyWith(
                   avatarData: ns.avatarData.isNotEmpty ? ns.avatarData : old.avatarData,
                   birthDate: ns.birthDate.isNotEmpty ? ns.birthDate : old.birthDate,
+                  birthdayGiftedYear: ns.birthdayGiftedYear > 0 ? ns.birthdayGiftedYear : old.birthdayGiftedYear,
                   memberProfiles: mergedProfiles,
                 );
               }).toList();

@@ -254,6 +254,7 @@ class MemberProfile {
   final String progressNote;
   final String practiceVideoUrl;
   final String sheetMusicUrl;
+  final String studentVideoUrl;
   final int birthdayGiftedYear;
 
   MemberProfile({
@@ -268,6 +269,7 @@ class MemberProfile {
     this.progressNote = '',
     this.practiceVideoUrl = '',
     this.sheetMusicUrl = '',
+    this.studentVideoUrl = '',
     this.birthdayGiftedYear = 0,
   }) : lessonHistory = lessonHistory ?? const [];
 
@@ -283,6 +285,7 @@ class MemberProfile {
     String? progressNote,
     String? practiceVideoUrl,
     String? sheetMusicUrl,
+    String? studentVideoUrl,
     int? birthdayGiftedYear,
   }) =>
       MemberProfile(
@@ -297,6 +300,7 @@ class MemberProfile {
         progressNote: progressNote ?? this.progressNote,
         practiceVideoUrl: practiceVideoUrl ?? this.practiceVideoUrl,
         sheetMusicUrl: sheetMusicUrl ?? this.sheetMusicUrl,
+        studentVideoUrl: studentVideoUrl ?? this.studentVideoUrl,
         birthdayGiftedYear: birthdayGiftedYear ?? this.birthdayGiftedYear,
       );
 
@@ -312,6 +316,7 @@ class MemberProfile {
         'progressNote': progressNote,
         'practiceVideoUrl': practiceVideoUrl,
         'sheetMusicUrl': sheetMusicUrl,
+        'studentVideoUrl': studentVideoUrl,
         'birthdayGiftedYear': birthdayGiftedYear,
       };
 
@@ -331,6 +336,7 @@ class MemberProfile {
         progressNote: (map['progressNote'] as String?) ?? '',
         practiceVideoUrl: (map['practiceVideoUrl'] as String?) ?? '',
         sheetMusicUrl: (map['sheetMusicUrl'] as String?) ?? '',
+        studentVideoUrl: (map['studentVideoUrl'] as String?) ?? '',
         birthdayGiftedYear: (map['birthdayGiftedYear'] as num?)?.toInt() ?? 0,
       );
 }
@@ -434,6 +440,7 @@ class Student {
   final String progressNote; // e.g. 'Methode Rose bài 18'
   final String practiceVideoUrl;
   final String sheetMusicUrl;
+  final String studentVideoUrl;
   final List<AttendanceRecord> attendance;
   final List<CourseEnrollment> courses;
 
@@ -463,6 +470,7 @@ class Student {
     this.progressNote = '',
     this.practiceVideoUrl = '',
     this.sheetMusicUrl = '',
+    this.studentVideoUrl = '',
     List<AttendanceRecord>? attendance,
     required this.courses,
   })  : members = members ?? [fullName],
@@ -540,6 +548,7 @@ class Student {
     String? progressNote,
     String? practiceVideoUrl,
     String? sheetMusicUrl,
+    String? studentVideoUrl,
     List<AttendanceRecord>? attendance,
     List<CourseEnrollment>? courses,
   }) {
@@ -569,6 +578,7 @@ class Student {
       progressNote: progressNote ?? this.progressNote,
       practiceVideoUrl: practiceVideoUrl ?? this.practiceVideoUrl,
       sheetMusicUrl: sheetMusicUrl ?? this.sheetMusicUrl,
+      studentVideoUrl: studentVideoUrl ?? this.studentVideoUrl,
       attendance: attendance ?? this.attendance,
       courses: courses ?? this.courses,
     );
@@ -600,6 +610,7 @@ class Student {
         'progressNote': progressNote,
         'practiceVideoUrl': practiceVideoUrl,
         'sheetMusicUrl': sheetMusicUrl,
+        'studentVideoUrl': studentVideoUrl,
         'attendance': attendance.map((a) => a.toMap()).toList(),
         'courses': courses.map((c) => c.toMap()).toList(),
       };
@@ -638,6 +649,7 @@ class Student {
         progressNote: (map['progressNote'] as String?) ?? '',
         practiceVideoUrl: (map['practiceVideoUrl'] as String?) ?? '',
         sheetMusicUrl: (map['sheetMusicUrl'] as String?) ?? '',
+        studentVideoUrl: (map['studentVideoUrl'] as String?) ?? '',
         attendance: map['attendance'] != null
             ? (map['attendance'] as List<dynamic>)
                 .map((e) => AttendanceRecord.fromMap(e as Map<String, dynamic>))

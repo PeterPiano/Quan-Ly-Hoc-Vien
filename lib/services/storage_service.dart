@@ -28,6 +28,8 @@ class AppSettings {
   final String timetableNote;
   final String eventDetails;
   final String eventSponsorNote;
+  final String eventGalleryTitle;
+  final String eventGalleryDriveUrl;
   final String portalTheme;
   final List<Map<String, dynamic>> eventSponsors;
 
@@ -57,6 +59,8 @@ class AppSettings {
     this.timetableNote = 'Tuần học 2 buổi (học viên đăng ký theo ca phù hợp). Liên hệ đổi ca: 0964 927 464 (Thầy Hùng).',
     this.eventDetails = '',
     this.eventSponsorNote = '',
+    this.eventGalleryTitle = 'Kho Ảnh & Video Sự Kiện',
+    this.eventGalleryDriveUrl = '',
     this.portalTheme = 'none',
     this.eventSponsors = const [],
   });
@@ -90,6 +94,8 @@ class AppSettings {
     String? timetableNote,
     String? eventDetails,
     String? eventSponsorNote,
+    String? eventGalleryTitle,
+    String? eventGalleryDriveUrl,
     String? portalTheme,
     List<Map<String, dynamic>>? eventSponsors,
   }) {
@@ -119,6 +125,8 @@ class AppSettings {
       timetableNote: timetableNote ?? this.timetableNote,
       eventDetails: eventDetails ?? this.eventDetails,
       eventSponsorNote: eventSponsorNote ?? this.eventSponsorNote,
+      eventGalleryTitle: eventGalleryTitle ?? this.eventGalleryTitle,
+      eventGalleryDriveUrl: eventGalleryDriveUrl ?? this.eventGalleryDriveUrl,
       portalTheme: portalTheme ?? this.portalTheme,
       eventSponsors: eventSponsors ?? this.eventSponsors,
     );
@@ -149,6 +157,8 @@ class AppSettings {
       'timetableNote': timetableNote,
       'eventDetails': eventDetails,
       'eventSponsorNote': eventSponsorNote,
+      'eventGalleryTitle': eventGalleryTitle,
+      'eventGalleryDriveUrl': eventGalleryDriveUrl,
       'portalTheme': portalTheme,
       'eventSponsors': eventSponsors,
     };
@@ -186,6 +196,8 @@ class AppSettings {
         timetableNote: map.containsKey('timetableNote') ? ((map['timetableNote'] as String?) ?? '') : 'Tuần học 2 buổi (học viên đăng ký theo ca phù hợp). Liên hệ đổi ca: 0964 927 464 (Thầy Hùng).',
         eventDetails: (map['eventDetails'] as String?) ?? '',
         eventSponsorNote: (map['eventSponsorNote'] as String?) ?? '',
+        eventGalleryTitle: (map['eventGalleryTitle'] as String?) ?? 'Kho Ảnh & Video Sự Kiện',
+        eventGalleryDriveUrl: (map['eventGalleryDriveUrl'] as String?) ?? '',
         portalTheme: (map['portalTheme'] as String?) ?? 'none',
         eventSponsors: map['eventSponsors'] is List
             ? (map['eventSponsors'] as List)

@@ -47,6 +47,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
   late final TextEditingController _teacherCommentCtrl;
   late final TextEditingController _practiceVideoCtrl;
   late final TextEditingController _sheetMusicCtrl;
+  late final TextEditingController _studentVideoCtrl;
   late Set<String> _scheduleDays;
   static const _allDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   late final TextEditingController _courseCtrl;
@@ -109,6 +110,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _teacherCommentCtrl = TextEditingController(text: e?.teacherComment ?? '');
     _practiceVideoCtrl = TextEditingController(text: e?.practiceVideoUrl ?? '');
     _sheetMusicCtrl = TextEditingController(text: e?.sheetMusicUrl ?? '');
+    _studentVideoCtrl = TextEditingController(text: e?.studentVideoUrl ?? '');
     _scheduleDays = Set<String>.from(e?.scheduleDays ?? const []);
     _courseCtrl = TextEditingController(
       text: currentCourse?.courseName ?? 'Piano Cơ Bản – Khóa 1',
@@ -191,6 +193,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _teacherCommentCtrl.dispose();
     _practiceVideoCtrl.dispose();
     _sheetMusicCtrl.dispose();
+    _studentVideoCtrl.dispose();
     _courseCtrl.dispose();
     _feeCtrl.dispose();
     _reminderCtrl.dispose();
@@ -242,6 +245,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           progressNote: _progressCtrl.text.trim(),
           practiceVideoUrl: _practiceVideoCtrl.text.trim(),
           sheetMusicUrl: _sheetMusicCtrl.text.trim(),
+          studentVideoUrl: _studentVideoCtrl.text.trim(),
           birthdayGiftedYear: prevProf?.birthdayGiftedYear ?? (widget.existing?.birthdayGiftedYear ?? 0),
         )
       ];
@@ -305,6 +309,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           teacherComment: _teacherCommentCtrl.text.trim(),
           practiceVideoUrl: _practiceVideoCtrl.text.trim(),
           sheetMusicUrl: _sheetMusicCtrl.text.trim(),
+          studentVideoUrl: _studentVideoCtrl.text.trim(),
           courses: existingCourses,
         ),
       );
@@ -337,6 +342,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         teacherComment: _teacherCommentCtrl.text.trim(),
         practiceVideoUrl: _practiceVideoCtrl.text.trim(),
         sheetMusicUrl: _sheetMusicCtrl.text.trim(),
+        studentVideoUrl: _studentVideoCtrl.text.trim(),
         courses: [
           CourseEnrollment(
             id: 'c_$nowMs',
@@ -466,6 +472,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                               final commentC = TextEditingController(text: m.teacherComment);
                               final videoC = TextEditingController(text: m.practiceVideoUrl);
                               final sheetC = TextEditingController(text: m.sheetMusicUrl);
+                              final studentVidC = TextEditingController(text: m.studentVideoUrl);
                               String g = m.gender;
                               String bd = m.birthDate;
                               String av = m.avatarData;
@@ -617,6 +624,15 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                                                 border: OutlineInputBorder(),
                                               ),
                                             ),
+                                            const SizedBox(height: 10),
+                                            TextField(
+                                              controller: studentVidC,
+                                              decoration: const InputDecoration(
+                                                labelText: '🎥 Link Video của bé trên Drive (PH tải về)',
+                                                hintText: 'https://drive.google.com/file/d/...',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),
@@ -636,6 +652,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                                               teacherComment: commentC.text.trim(),
                                               practiceVideoUrl: videoC.text.trim(),
                                               sheetMusicUrl: sheetC.text.trim(),
+                                              studentVideoUrl: studentVidC.text.trim(),
                                             ),
                                           ),
                                           child: const Text('Lưu'),
@@ -740,6 +757,7 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                                 progressNote: picked.progressNote,
                                 practiceVideoUrl: picked.practiceVideoUrl,
                                 sheetMusicUrl: picked.sheetMusicUrl,
+                                studentVideoUrl: picked.studentVideoUrl,
                               ));
                             });
                             widget.onMergedStudent?.call(picked.id);
@@ -933,6 +951,16 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                   labelText: '🎼 Link Sheet nhạc PDF / Giáo trình',
                   hintText: 'https://hungmusic.com/... hoặc link Drive',
                   prefixIcon: Icon(Icons.library_music_outlined, color: Colors.indigo),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _studentVideoCtrl,
+                decoration: const InputDecoration(
+                  labelText: '🎥 Link Video của bé trên Google Drive (PH tải về)',
+                  hintText: 'https://drive.google.com/file/d/...',
+                  prefixIcon: Icon(Icons.video_file_outlined, color: Colors.teal),
                   border: OutlineInputBorder(),
                 ),
               ),

@@ -336,6 +336,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final locCtrl = TextEditingController(text: _settings.eventLocation);
     final detailsCtrl = TextEditingController(text: _settings.eventDetails);
     final sponsorCtrl = TextEditingController(text: _settings.eventSponsorNote);
+    final galleryTitleCtrl = TextEditingController(text: _settings.eventGalleryTitle);
+    final galleryUrlCtrl = TextEditingController(text: _settings.eventGalleryDriveUrl);
     String portalTheme = _settings.portalTheme;
     final sponsors = List<Map<String, dynamic>>.from(
       _settings.eventSponsors.map((e) => Map<String, dynamic>.from(e)),
@@ -485,6 +487,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: '💝 Lời kêu gọi phụ huynh ủng hộ',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: galleryTitleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: '📸 Tiêu đề Kho Ảnh Sự Kiện (Cổng PH)',
+                    hintText: 'VD: Kho Ảnh & Video Sự Kiện 2026',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: galleryUrlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: '📂 Link thư mục Ảnh/Video Sự Kiện trên Google Drive',
+                    hintText: 'https://drive.google.com/drive/folders/...',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -775,6 +795,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     eventLocation: locCtrl.text.trim(),
                     eventImage: imgData,
                     eventDetails: detailsCtrl.text.trim(),
+                    eventGalleryTitle: galleryTitleCtrl.text.trim().isEmpty ? 'Kho Ảnh & Video Sự Kiện' : galleryTitleCtrl.text.trim(),
+                    eventGalleryDriveUrl: galleryUrlCtrl.text.trim(),
                     eventSponsorNote: sponsorCtrl.text.trim(),
                     portalTheme: portalTheme,
                     eventSponsors: sponsors,
@@ -1250,7 +1272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               '🏆 Dự thi cuối năm: ${(m.recitalPiece.isNotEmpty ? m.recitalPiece : _memberRecitalFallback(s.recitalPiece, m.name)).isNotEmpty ? (m.recitalPiece.isNotEmpty ? m.recitalPiece : _memberRecitalFallback(s.recitalPiece, m.name)) : 'Chưa chọn'}',
                               style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
                             ),
-                            _buildMediaLinkRow(m.practiceVideoUrl, m.sheetMusicUrl),
+                            _buildMediaLinkRow(m.practiceVideoUrl, m.sheetMusicUrl, studentVideoUrl: m.studentVideoUrl),
                             if (m.teacherComment.isNotEmpty)
                               Text(
                                 '💬 Nhận xét GV: ${m.teacherComment}',
@@ -1274,7 +1296,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Color(0xFF92400E),
                     ),
                   ),
-                  _buildMediaLinkRow(s.practiceVideoUrl, s.sheetMusicUrl),
+                  _buildMediaLinkRow(s.practiceVideoUrl, s.sheetMusicUrl, studentVideoUrl: s.studentVideoUrl),
                   if (s.teacherComment.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -4020,16 +4042,29 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _buildMediaLinkRow(String videoUrl, String sheetUrl) {
+  Widget _buildMediaLinkRow(String videoUrl, String sheetUrl, {String studentVideoUrl = ''}) {
     final v = videoUrl.trim();
     final sh = sheetUrl.trim();
-    if (v.isEmpty && sh.isEmpty) return const SizedBox.shrink();
+    final sv = studentVideoUrl.trim();
+    if (v.isEmpty && sh.isEmpty && sv.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 2),
       child: Wrap(
         spacing: 8,
         runSpacing: 6,
         children: [
+          if (sv.isNotEmpty)
+            FilledButton.tonalIcon(
+              onPressed: () => _launchExternalUrl(sv),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFD1FAE5),
+                foregroundColor: const Color(0xFF065F46),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: const Text('Video của bé (Drive)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            ),
           if (v.isNotEmpty)
             FilledButton.tonalIcon(
               onPressed: () => _launchExternalUrl(v),

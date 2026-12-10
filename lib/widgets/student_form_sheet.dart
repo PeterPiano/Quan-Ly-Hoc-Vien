@@ -618,7 +618,26 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                            onPressed: () => setState(() => _memberProfiles.removeAt(idx)),
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Xác nhận xóa thành viên'),
+                                  content: Text('Bạn có chắc chắn muốn xóa "${m.name}" khỏi nhóm này không?'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('Xác nhận xóa'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok == true && mounted) {
+                                setState(() => _memberProfiles.removeAt(idx));
+                              }
+                            },
                           ),
                         ],
                       ),

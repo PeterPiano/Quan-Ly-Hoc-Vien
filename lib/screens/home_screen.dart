@@ -887,6 +887,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (result == null) return;
+    if (existing != null) {
+      final okSave = await _showConfirmDialog(
+        title: 'Xác nhận lưu thay đổi',
+        message: 'Bạn có chắc chắn muốn lưu thay đổi thông tin của học viên "${result.fullName}" không?',
+        cancelText: 'Quay lại',
+        confirmText: 'Xác nhận lưu',
+      );
+      if (!okSave) return;
+    }
     setState(() {
       if (existing == null) {
         _students.insert(0, result);
@@ -896,6 +905,36 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _persistAll();
+  }
+
+  Future<bool> _showConfirmDialog({
+    required String title,
+    required String message,
+    String confirmText = 'Xác nhận',
+    String cancelText = 'Hủy',
+    bool danger = false,
+    bool alertOnly = false,
+  }) async {
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        content: Text(message, style: const TextStyle(fontSize: 13.5, height: 1.45)),
+        actions: [
+          if (!alertOnly)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(cancelText),
+            ),
+          FilledButton(
+            style: danger ? FilledButton.styleFrom(backgroundColor: Colors.red) : null,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(confirmText),
+          ),
+        ],
+      ),
+    );
+    return res == true;
   }
 
   void _showStudentDetailSheet(Student s) {
@@ -1459,39 +1498,336 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _prepareNextCourse(Student student, CourseEnrollment prev) async {
-    final nextStart = prev.endDate.add(const Duration(days: 1));
-    final dur = prev.endDate.difference(prev.startDate).inDays.clamp(30, 365);
-    final nextNum = student.courses.length + 1;
-    final nextCourse = CourseEnrollment(
-      id: 'c_${DateTime.now().millisecondsSinceEpoch}',
-      courseName: '${prev.courseName.split('–').first.trim()} – Khóa $nextNum',
-      tuitionFee: prev.tuitionFee,
-      startDate: nextStart,
-      endDate: nextStart.add(Duration(days: dur)),
-      reminderDaysBefore: prev.reminderDaysBefore,
-      status: nextStart.isAfter(DateTime.now())
-          ? CourseStatus.upcoming
-          : CourseStatus.active,
-      isPaid: false,
+    final today = CourseEnrollment.dateOnly(DateTime.now());
+    final studyDaysLeft = prev.status == CourseStatus.preserved
+        ? prev.preservedDays
+        : CourseEnrollment.dateOnly(prev.endDate).difference(today).inDays;
+    if (studyDaysLeft >= 10) {
+      await _showConfirmDialog(
+        title: '⛔ Chưa thể tạo khóa học tiếp theo',
+        message:
+            'Khóa "${prev.courseName}" của học viên ${student.fullName} vẫn còn $studyDaysLeft ngày học (đến ${_df.format(prev.endDate)}).
+
+Chỉ được tạo khóa tiếp theo khi học viên còn dưới 10 ngày học.',
+        confirmText: 'Đã hiểu',
+        alertOnly: true,
+      );
+      return;
+    }
+    await _openCourseFormDialog(student, prepareNextFrom: prev);
+  }
+
+  Future<void> _openCourseFormDialog(
+    Student student, {
+    CourseEnrollment? existingCourse,
+    CourseEnrollment? prepareNextFrom,
+  }) async {
+    final now = CourseEnrollment.dateOnly(DateTime.now());
+    final isEdit = existingCourse != null;
+    String initName = '';
+    double initFee = 2400000;
+    DateTime startDate = now;
+    DateTime endDate = now.add(const Duration(days: 90));
+    int reminderDays = _settings.defaultReminderDays;
+    int discountPct = 0;
+    bool isExempt = false;
+    bool isPaid = true;
+    CourseStatus status = CourseStatus.active;
+
+    if (existingCourse != null) {
+      initName = existingCourse.courseName;
+      initFee = existingCourse.tuitionFee;
+      startDate = existingCourse.startDate;
+      endDate = existingCourse.endDate;
+      reminderDays = existingCourse.reminderDaysBefore;
+      discountPct = existingCourse.discountPercent;
+      isExempt = existingCourse.isExempt;
+      isPaid = existingCourse.isPaid;
+      status = existingCourse.status;
+    } else if (prepareNextFrom != null) {
+      final nextNum = student.courses.length + 1;
+      final baseName = prepareNextFrom.courseName.split('–').first.trim();
+      final nextStart = prepareNextFrom.endDate.add(const Duration(days: 1));
+      final dur = prepareNextFrom.endDate.difference(prepareNextFrom.startDate).inDays.clamp(30, 365);
+      initName = '$baseName – Khóa $nextNum';
+      initFee = prepareNextFrom.tuitionFee;
+      startDate = nextStart;
+      endDate = nextStart.add(Duration(days: dur));
+      reminderDays = prepareNextFrom.reminderDaysBefore;
+      discountPct = prepareNextFrom.discountPercent;
+      isExempt = prepareNextFrom.isExempt;
+      isPaid = isExempt;
+      status = nextStart.isAfter(now) ? CourseStatus.upcoming : CourseStatus.active;
+    }
+
+    final nameCtrl = TextEditingController(text: initName);
+    final feeCtrl = TextEditingController(text: initFee.round().toString());
+    final remCtrl = TextEditingController(text: reminderDays.toString());
+
+    final CourseEnrollment? draft = await showDialog<CourseEnrollment>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(
+            isEdit
+                ? 'Sửa khóa học'
+                : (prepareNextFrom != null ? 'Chuẩn bị khóa học tiếp theo' : 'Thêm khóa học mới'),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Học viên: ${student.fullName}',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.indigo.shade700),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên khóa học *',
+                    hintText: 'VD: Piano – Khóa 2',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: feeCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Học phí (VNĐ)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: remCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Nhắc (ngày)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final p = await showDatePicker(
+                            context: ctx,
+                            initialDate: startDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (p != null) setD(() => startDate = p);
+                        },
+                        child: Text('BĐ: ${_df.format(startDate)}', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final p = await showDatePicker(
+                            context: ctx,
+                            initialDate: endDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (p != null) setD(() => endDate = p);
+                        },
+                        child: Text('KT: ${_df.format(endDate)}', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  value: const [0, 10, 15, 20, 25, 30, 40, 50].contains(discountPct) ? discountPct : 0,
+                  decoration: const InputDecoration(
+                    labelText: 'Giảm học phí',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: const [0, 10, 15, 20, 25, 30, 40, 50]
+                      .map((v) => DropdownMenuItem(value: v, child: Text(v == 0 ? 'Không giảm (0%)' : 'Giảm $v%')))
+                      .toList(),
+                  onChanged: isExempt ? null : (v) => setD(() => discountPct = v ?? 0),
+                ),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<CourseStatus>(
+                  value: status == CourseStatus.preserved ? CourseStatus.active : status,
+                  decoration: const InputDecoration(
+                    labelText: 'Trạng thái khóa',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: CourseStatus.active, child: Text('Đang học')),
+                    DropdownMenuItem(value: CourseStatus.upcoming, child: Text('Khóa tiếp theo (chờ)')),
+                    DropdownMenuItem(value: CourseStatus.completed, child: Text('Đã hoàn thành')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setD(() => status = v);
+                  },
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Miễn học phí (100%)', style: TextStyle(fontSize: 13)),
+                  value: isExempt,
+                  onChanged: (v) => setD(() {
+                    isExempt = v;
+                    if (v) {
+                      isPaid = true;
+                      discountPct = 0;
+                    }
+                  }),
+                ),
+                if (!isExempt)
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Đã nộp học phí', style: TextStyle(fontSize: 13)),
+                    value: isPaid,
+                    onChanged: (v) => setD(() => isPaid = v),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () {
+                final cName = nameCtrl.text.trim();
+                if (cName.isEmpty) return;
+                final feeVal = double.tryParse(feeCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                final remVal = (int.tryParse(remCtrl.text.trim()) ?? _settings.defaultReminderDays).clamp(1, 30);
+                final resCourse = existingCourse != null
+                    ? existingCourse.copyWith(
+                        courseName: cName,
+                        tuitionFee: feeVal,
+                        startDate: startDate,
+                        endDate: endDate,
+                        reminderDaysBefore: remVal,
+                        discountPercent: isExempt ? 0 : discountPct,
+                        isExempt: isExempt,
+                        isPaid: isExempt ? true : isPaid,
+                        status: status,
+                      )
+                    : CourseEnrollment(
+                        id: 'c_${DateTime.now().millisecondsSinceEpoch}',
+                        courseName: cName,
+                        tuitionFee: feeVal,
+                        startDate: startDate,
+                        endDate: endDate,
+                        reminderDaysBefore: remVal,
+                        discountPercent: isExempt ? 0 : discountPct,
+                        isExempt: isExempt,
+                        isPaid: isExempt ? true : isPaid,
+                        status: status,
+                      );
+                Navigator.pop(ctx, resCourse);
+              },
+              child: Text(isEdit ? 'Lưu thay đổi' : 'Tiếp tục'),
+            ),
+          ],
+        ),
+      ),
     );
+    if (draft == null || !mounted) return;
+
+    final feeLine = draft.isExempt
+        ? 'Miễn học phí'
+        : (draft.discountPercent > 0
+            ? '${_currency.format(draft.finalFee)} (đã giảm ${draft.discountPercent}%)'
+            : _currency.format(draft.finalFee));
+    final paidLine = draft.isExempt ? 'Miễn học phí' : (draft.isPaid ? 'Đã nộp học phí' : 'Chưa nộp học phí');
+
+    final confirmed = await _showConfirmDialog(
+      title: isEdit ? 'Xác nhận lưu thay đổi khóa học' : 'Xác nhận tạo khóa học mới',
+      message: (isEdit
+              ? 'Bạn có chắc chắn muốn lưu thay đổi cho khóa học này không?
+
+'
+              : 'Vui lòng kiểm tra lại thông tin trước khi tạo khóa học:
+
+') +
+          '• Học viên: ${student.fullName}
+'
+              '• Tên khóa: ${draft.courseName}
+'
+              '• Thời gian: ${_df.format(draft.startDate)} – ${_df.format(draft.endDate)}
+'
+              '• Học phí: $feeLine
+'
+              '• Trạng thái: $paidLine',
+      cancelText: 'Quay lại sửa',
+      confirmText: isEdit ? 'Xác nhận lưu' : 'Xác nhận tạo khóa',
+    );
+    if (!confirmed || !mounted) return;
 
     setState(() {
       final sIdx = _students.indexWhere((s) => s.id == student.id);
       if (sIdx != -1) {
         final updatedCourses = List<CourseEnrollment>.from(_students[sIdx].courses);
-        if (prev.isOverdue()) {
-          final pIdx = updatedCourses.indexWhere((c) => c.id == prev.id);
-          if (pIdx != -1) {
-            updatedCourses[pIdx] =
-                updatedCourses[pIdx].copyWith(status: CourseStatus.completed);
+        if (isEdit) {
+          final cIdx = updatedCourses.indexWhere((c) => c.id == existingCourse.id);
+          if (cIdx != -1) updatedCourses[cIdx] = draft;
+        } else {
+          if (prepareNextFrom != null && prepareNextFrom.isOverdue()) {
+            final pIdx = updatedCourses.indexWhere((c) => c.id == prepareNextFrom.id);
+            if (pIdx != -1) {
+              updatedCourses[pIdx] = updatedCourses[pIdx].copyWith(status: CourseStatus.completed);
+            }
           }
+          updatedCourses.insert(0, draft);
         }
-        updatedCourses.insert(0, nextCourse);
         _students[sIdx] = _students[sIdx].copyWith(courses: updatedCourses);
       }
     });
     await _persistAll();
-    _snack('Đã chuẩn bị "${nextCourse.courseName}" cho ${student.fullName}');
+    _snack(isEdit
+        ? 'Đã cập nhật khóa "${draft.courseName}"'
+        : 'Đã tạo khóa "${draft.courseName}" cho ${student.fullName}');
+  }
+
+  Future<void> _deleteCourse(Student student, CourseEnrollment course) async {
+    final confirmed = await _showConfirmDialog(
+      title: 'Xác nhận xóa khóa học',
+      message:
+          'Bạn có chắc chắn muốn xóa khóa học "${course.courseName}" (${_df.format(course.startDate)} – ${_df.format(course.endDate)}) của học viên ${student.fullName} không?
+
+Hành động này không thể hoàn tác.',
+      cancelText: 'Hủy',
+      confirmText: 'Xác nhận xóa',
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      final sIdx = _students.indexWhere((s) => s.id == student.id);
+      if (sIdx != -1) {
+        final updatedCourses = _students[sIdx].courses.where((c) => c.id != course.id).toList();
+        _students[sIdx] = _students[sIdx].copyWith(courses: updatedCourses);
+      }
+    });
+    await _persistAll();
+    _snack('Đã xóa khóa "${course.courseName}"');
   }
 
   Future<void> _togglePaid(Student student, CourseEnrollment course) async {
@@ -2694,6 +3030,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Thêm khóa học mới',
+                            onPressed: () => _openCourseFormDialog(s),
+                            icon: const Icon(Icons.add_circle_outline, size: 20, color: Colors.indigo),
+                          ),
+                          IconButton(
+                            tooltip: 'Sửa học viên',
                             onPressed: () => _addOrEditStudent(s),
                             icon: const Icon(Icons.edit_outlined, size: 20),
                           ),
@@ -2952,6 +3294,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Text('Học lại (Còn ${c.preservedDays} ngày)'),
                 ),
               ],
+              OutlinedButton.icon(
+                onPressed: () => _openCourseFormDialog(s, existingCourse: c),
+                icon: const Icon(Icons.edit_outlined, size: 15),
+                label: const Text('Sửa khóa'),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                onPressed: () => _deleteCourse(s, c),
+                icon: const Icon(Icons.delete_outline, size: 15, color: Colors.red),
+                label: const Text('Xóa khóa'),
+              ),
             ],
           ),
         ],

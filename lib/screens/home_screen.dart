@@ -1506,9 +1506,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await _showConfirmDialog(
         title: '⛔ Chưa thể tạo khóa học tiếp theo',
         message:
-            'Khóa "${prev.courseName}" của học viên ${student.fullName} vẫn còn $studyDaysLeft ngày học (đến ${_df.format(prev.endDate)}).
-
-Chỉ được tạo khóa tiếp theo khi học viên còn dưới 10 ngày học.',
+            'Khóa "${prev.courseName}" của học viên ${student.fullName} vẫn còn $studyDaysLeft ngày học (đến ${_df.format(prev.endDate)}).\n\nChỉ được tạo khóa tiếp theo khi học viên còn dưới 10 ngày học.',
         confirmText: 'Đã hiểu',
         alertOnly: true,
       );
@@ -1761,20 +1759,12 @@ Chỉ được tạo khóa tiếp theo khi học viên còn dưới 10 ngày h�
     final confirmed = await _showConfirmDialog(
       title: isEdit ? 'Xác nhận lưu thay đổi khóa học' : 'Xác nhận tạo khóa học mới',
       message: (isEdit
-              ? 'Bạn có chắc chắn muốn lưu thay đổi cho khóa học này không?
-
-'
-              : 'Vui lòng kiểm tra lại thông tin trước khi tạo khóa học:
-
-') +
-          '• Học viên: ${student.fullName}
-'
-              '• Tên khóa: ${draft.courseName}
-'
-              '• Thời gian: ${_df.format(draft.startDate)} – ${_df.format(draft.endDate)}
-'
-              '• Học phí: $feeLine
-'
+              ? 'Bạn có chắc chắn muốn lưu thay đổi cho khóa học này không?\n\n'
+              : 'Vui lòng kiểm tra lại thông tin trước khi tạo khóa học:\n\n') +
+          '• Học viên: ${student.fullName}\n'
+              '• Tên khóa: ${draft.courseName}\n'
+              '• Thời gian: ${_df.format(draft.startDate)} – ${_df.format(draft.endDate)}\n'
+              '• Học phí: $feeLine\n'
               '• Trạng thái: $paidLine',
       cancelText: 'Quay lại sửa',
       confirmText: isEdit ? 'Xác nhận lưu' : 'Xác nhận tạo khóa',
@@ -1810,9 +1800,7 @@ Chỉ được tạo khóa tiếp theo khi học viên còn dưới 10 ngày h�
     final confirmed = await _showConfirmDialog(
       title: 'Xác nhận xóa khóa học',
       message:
-          'Bạn có chắc chắn muốn xóa khóa học "${course.courseName}" (${_df.format(course.startDate)} – ${_df.format(course.endDate)}) của học viên ${student.fullName} không?
-
-Hành động này không thể hoàn tác.',
+          'Bạn có chắc chắn muốn xóa khóa học "${course.courseName}" (${_df.format(course.startDate)} – ${_df.format(course.endDate)}) của học viên ${student.fullName} không?\n\nHành động này không thể hoàn tác.',
       cancelText: 'Hủy',
       confirmText: 'Xác nhận xóa',
       danger: true,

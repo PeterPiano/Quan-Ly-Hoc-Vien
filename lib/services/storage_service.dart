@@ -205,6 +205,7 @@ class StorageService {
   static const _settingsSafeBackupKey = 'hm_settings_v3_safe_backup';
   static const _pendingSyncKey = 'hm_pending_sync_v1';
   static const _parentRequestsKey = 'hm_parent_requests_v1';
+  static const _recitalItemsKey = 'hm_recital_items_v1';
 
   Future<AppSettings> loadSettings() async {
     try {
@@ -371,6 +372,32 @@ class StorageService {
       return await prefs.setString(
         _paymentHistoryKey,
         json.encode(history.map((e) => e.toMap()).toList()),
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<List<RecitalItem>> loadRecitalItems() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_recitalItemsKey);
+      if (raw == null || raw.isEmpty) return [];
+      final List<dynamic> decoded = json.decode(raw);
+      return decoded
+          .map((e) => RecitalItem.fromMap(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<bool> saveRecitalItems(List<RecitalItem> items) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return await prefs.setString(
+        _recitalItemsKey,
+        json.encode(items.map((e) => e.toMap()).toList()),
       );
     } catch (_) {
       return false;

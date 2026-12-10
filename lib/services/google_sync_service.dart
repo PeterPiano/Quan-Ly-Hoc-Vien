@@ -12,6 +12,7 @@ class GoogleSyncResult {
   final List<Student>? students;
   final List<HolidayLog>? holidayLogs;
   final List<PaymentTransaction>? paymentHistory;
+  final List<RecitalItem>? recitalItems;
   final Map<String, dynamic>? parentLoginStats;
   final List<Map<String, dynamic>>? parentLoginLogs;
   final List<Map<String, dynamic>>? parentRequests;
@@ -26,6 +27,7 @@ class GoogleSyncResult {
     this.students,
     this.holidayLogs,
     this.paymentHistory,
+    this.recitalItems,
     this.parentLoginStats,
     this.parentLoginLogs,
     this.parentRequests,
@@ -94,6 +96,7 @@ class GoogleSyncService {
     required List<Student> students,
     required List<HolidayLog> holidayLogs,
     required List<PaymentTransaction> paymentHistory,
+    List<RecitalItem> recitalItems = const [],
     required int baseVersion,
     bool force = false,
   }) async {
@@ -111,6 +114,7 @@ class GoogleSyncService {
           'settings': settings.toMap(includeSecret: false),
           'holidayLogs': holidayLogs.map((e) => e.toMap()).toList(),
           'paymentHistory': paymentHistory.map((e) => e.toMap()).toList(),
+          'recitalItems': recitalItems.map((e) => e.toMap()).toList(),
           'students': students.map((e) => e.toMap()).toList(),
         },
       };
@@ -249,6 +253,11 @@ class GoogleSyncService {
               .map((e) => PaymentTransaction.fromMap(e as Map<String, dynamic>))
               .toList()
           : <PaymentTransaction>[];
+      final remoteRecital = state['recitalItems'] != null
+          ? (state['recitalItems'] as List<dynamic>)
+              .map((e) => RecitalItem.fromMap(e as Map<String, dynamic>))
+              .toList()
+          : <RecitalItem>[];
 
       return GoogleSyncResult(
         ok: true,
@@ -258,6 +267,7 @@ class GoogleSyncService {
         students: remoteStudents,
         holidayLogs: remoteLogs,
         paymentHistory: remoteHistory,
+        recitalItems: remoteRecital,
         parentLoginStats: decoded['parentLoginStats'] is Map
             ? Map<String, dynamic>.from(decoded['parentLoginStats'] as Map)
             : null,

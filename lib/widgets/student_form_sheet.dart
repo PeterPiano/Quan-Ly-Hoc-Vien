@@ -45,6 +45,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
   late final TextEditingController _recitalCtrl;
   late final TextEditingController _progressCtrl;
   late final TextEditingController _teacherCommentCtrl;
+  late final TextEditingController _practiceVideoCtrl;
+  late final TextEditingController _sheetMusicCtrl;
   late Set<String> _scheduleDays;
   static const _allDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   late final TextEditingController _courseCtrl;
@@ -105,6 +107,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _recitalCtrl = TextEditingController(text: e?.recitalPiece ?? '');
     _progressCtrl = TextEditingController(text: e?.progressNote ?? '');
     _teacherCommentCtrl = TextEditingController(text: e?.teacherComment ?? '');
+    _practiceVideoCtrl = TextEditingController(text: e?.practiceVideoUrl ?? '');
+    _sheetMusicCtrl = TextEditingController(text: e?.sheetMusicUrl ?? '');
     _scheduleDays = Set<String>.from(e?.scheduleDays ?? const []);
     _courseCtrl = TextEditingController(
       text: currentCourse?.courseName ?? 'Piano Cơ Bản – Khóa 1',
@@ -185,6 +189,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
     _recitalCtrl.dispose();
     _progressCtrl.dispose();
     _teacherCommentCtrl.dispose();
+    _practiceVideoCtrl.dispose();
+    _sheetMusicCtrl.dispose();
     _courseCtrl.dispose();
     _feeCtrl.dispose();
     _reminderCtrl.dispose();
@@ -234,6 +240,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           teacherComment: _teacherCommentCtrl.text.trim(),
           lessonHistory: prevProf?.lessonHistory ?? const [],
           progressNote: _progressCtrl.text.trim(),
+          practiceVideoUrl: _practiceVideoCtrl.text.trim(),
+          sheetMusicUrl: _sheetMusicCtrl.text.trim(),
           birthdayGiftedYear: prevProf?.birthdayGiftedYear ?? (widget.existing?.birthdayGiftedYear ?? 0),
         )
       ];
@@ -295,6 +303,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
           recitalPiece: _recitalCtrl.text.trim(),
           progressNote: _progressCtrl.text.trim(),
           teacherComment: _teacherCommentCtrl.text.trim(),
+          practiceVideoUrl: _practiceVideoCtrl.text.trim(),
+          sheetMusicUrl: _sheetMusicCtrl.text.trim(),
           courses: existingCourses,
         ),
       );
@@ -325,6 +335,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
         recitalPiece: _recitalCtrl.text.trim(),
         progressNote: _progressCtrl.text.trim(),
         teacherComment: _teacherCommentCtrl.text.trim(),
+        practiceVideoUrl: _practiceVideoCtrl.text.trim(),
+        sheetMusicUrl: _sheetMusicCtrl.text.trim(),
         courses: [
           CourseEnrollment(
             id: 'c_$nowMs',
@@ -452,6 +464,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                               final progC = TextEditingController(text: m.progressNote);
                               final recitalC = TextEditingController(text: m.recitalPiece);
                               final commentC = TextEditingController(text: m.teacherComment);
+                              final videoC = TextEditingController(text: m.practiceVideoUrl);
+                              final sheetC = TextEditingController(text: m.sheetMusicUrl);
                               String g = m.gender;
                               String bd = m.birthDate;
                               String av = m.avatarData;
@@ -585,6 +599,24 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                                                 border: OutlineInputBorder(),
                                               ),
                                             ),
+                                            const SizedBox(height: 10),
+                                            TextField(
+                                              controller: videoC,
+                                              decoration: const InputDecoration(
+                                                labelText: '🎬 Link Video YouTube bài mẫu / clip',
+                                                hintText: 'https://youtu.be/...',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            TextField(
+                                              controller: sheetC,
+                                              decoration: const InputDecoration(
+                                                labelText: '🎼 Link Sheet nhạc PDF / Drive',
+                                                hintText: 'https://hungmusic.com/...',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),
@@ -602,6 +634,8 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                                               progressNote: progC.text.trim(),
                                               recitalPiece: recitalC.text.trim(),
                                               teacherComment: commentC.text.trim(),
+                                              practiceVideoUrl: videoC.text.trim(),
+                                              sheetMusicUrl: sheetC.text.trim(),
                                             ),
                                           ),
                                           child: const Text('Lưu'),
@@ -700,7 +734,12 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                                 gender: picked.gender,
                                 birthDate: picked.birthDate,
                                 avatarData: picked.avatarData,
+                                level: picked.level,
+                                recitalPiece: picked.recitalPiece,
+                                teacherComment: picked.teacherComment,
                                 progressNote: picked.progressNote,
+                                practiceVideoUrl: picked.practiceVideoUrl,
+                                sheetMusicUrl: picked.sheetMusicUrl,
                               ));
                             });
                             widget.onMergedStudent?.call(picked.id);
@@ -874,6 +913,26 @@ class _StudentFormSheetState extends State<StudentFormSheet> {
                   labelText: '🏆 Bài dự thi chương trình cuối năm',
                   hintText: 'Ví dụ: River Flows in You, Für Elise...',
                   prefixIcon: Icon(Icons.emoji_events_outlined, color: Colors.amber),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _practiceVideoCtrl,
+                decoration: const InputDecoration(
+                  labelText: '🎬 Link Video YouTube bài mẫu / clip tiến độ',
+                  hintText: 'https://youtu.be/... (hiện nút xem trên Cổng PH)',
+                  prefixIcon: Icon(Icons.play_circle_outline, color: Colors.redAccent),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _sheetMusicCtrl,
+                decoration: const InputDecoration(
+                  labelText: '🎼 Link Sheet nhạc PDF / Giáo trình',
+                  hintText: 'https://hungmusic.com/... hoặc link Drive',
+                  prefixIcon: Icon(Icons.library_music_outlined, color: Colors.indigo),
                   border: OutlineInputBorder(),
                 ),
               ),

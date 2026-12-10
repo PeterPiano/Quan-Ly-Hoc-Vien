@@ -252,6 +252,8 @@ class MemberProfile {
   final String teacherComment;
   final List<LessonLog> lessonHistory;
   final String progressNote;
+  final String practiceVideoUrl;
+  final String sheetMusicUrl;
   final int birthdayGiftedYear;
 
   MemberProfile({
@@ -264,6 +266,8 @@ class MemberProfile {
     this.teacherComment = '',
     List<LessonLog>? lessonHistory,
     this.progressNote = '',
+    this.practiceVideoUrl = '',
+    this.sheetMusicUrl = '',
     this.birthdayGiftedYear = 0,
   }) : lessonHistory = lessonHistory ?? const [];
 
@@ -277,6 +281,8 @@ class MemberProfile {
     String? teacherComment,
     List<LessonLog>? lessonHistory,
     String? progressNote,
+    String? practiceVideoUrl,
+    String? sheetMusicUrl,
     int? birthdayGiftedYear,
   }) =>
       MemberProfile(
@@ -289,6 +295,8 @@ class MemberProfile {
         teacherComment: teacherComment ?? this.teacherComment,
         lessonHistory: lessonHistory ?? this.lessonHistory,
         progressNote: progressNote ?? this.progressNote,
+        practiceVideoUrl: practiceVideoUrl ?? this.practiceVideoUrl,
+        sheetMusicUrl: sheetMusicUrl ?? this.sheetMusicUrl,
         birthdayGiftedYear: birthdayGiftedYear ?? this.birthdayGiftedYear,
       );
 
@@ -302,6 +310,8 @@ class MemberProfile {
         'teacherComment': teacherComment,
         'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
+        'practiceVideoUrl': practiceVideoUrl,
+        'sheetMusicUrl': sheetMusicUrl,
         'birthdayGiftedYear': birthdayGiftedYear,
       };
 
@@ -319,6 +329,8 @@ class MemberProfile {
                 .toList()
             : const [],
         progressNote: (map['progressNote'] as String?) ?? '',
+        practiceVideoUrl: (map['practiceVideoUrl'] as String?) ?? '',
+        sheetMusicUrl: (map['sheetMusicUrl'] as String?) ?? '',
         birthdayGiftedYear: (map['birthdayGiftedYear'] as num?)?.toInt() ?? 0,
       );
 }
@@ -420,6 +432,8 @@ class Student {
   final String teacherComment;
   final List<LessonLog> lessonHistory;
   final String progressNote; // e.g. 'Methode Rose bài 18'
+  final String practiceVideoUrl;
+  final String sheetMusicUrl;
   final List<AttendanceRecord> attendance;
   final List<CourseEnrollment> courses;
 
@@ -447,6 +461,8 @@ class Student {
     this.teacherComment = '',
     List<LessonLog>? lessonHistory,
     this.progressNote = '',
+    this.practiceVideoUrl = '',
+    this.sheetMusicUrl = '',
     List<AttendanceRecord>? attendance,
     required this.courses,
   })  : members = members ?? [fullName],
@@ -522,6 +538,8 @@ class Student {
     String? teacherComment,
     List<LessonLog>? lessonHistory,
     String? progressNote,
+    String? practiceVideoUrl,
+    String? sheetMusicUrl,
     List<AttendanceRecord>? attendance,
     List<CourseEnrollment>? courses,
   }) {
@@ -549,6 +567,8 @@ class Student {
       teacherComment: teacherComment ?? this.teacherComment,
       lessonHistory: lessonHistory ?? this.lessonHistory,
       progressNote: progressNote ?? this.progressNote,
+      practiceVideoUrl: practiceVideoUrl ?? this.practiceVideoUrl,
+      sheetMusicUrl: sheetMusicUrl ?? this.sheetMusicUrl,
       attendance: attendance ?? this.attendance,
       courses: courses ?? this.courses,
     );
@@ -578,6 +598,8 @@ class Student {
         'teacherComment': teacherComment,
         'lessonHistory': lessonHistory.map((e) => e.toMap()).toList(),
         'progressNote': progressNote,
+        'practiceVideoUrl': practiceVideoUrl,
+        'sheetMusicUrl': sheetMusicUrl,
         'attendance': attendance.map((a) => a.toMap()).toList(),
         'courses': courses.map((c) => c.toMap()).toList(),
       };
@@ -614,6 +636,8 @@ class Student {
                 .toList()
             : const [],
         progressNote: (map['progressNote'] as String?) ?? '',
+        practiceVideoUrl: (map['practiceVideoUrl'] as String?) ?? '',
+        sheetMusicUrl: (map['sheetMusicUrl'] as String?) ?? '',
         attendance: map['attendance'] != null
             ? (map['attendance'] as List<dynamic>)
                 .map((e) => AttendanceRecord.fromMap(e as Map<String, dynamic>))
@@ -749,4 +773,82 @@ class UpcomingBirthday {
     });
     return results;
   }
+}
+
+
+class RecitalItem {
+  final String id;
+  final int order;
+  final String studentId;
+  final String performerName;
+  final String pieceName;
+  final String instrument;
+  final String backingTrack;
+  final String readiness; // 'preparing' | 'almost' | 'ready'
+  final int durationMin;
+  final String note;
+
+  RecitalItem({
+    required this.id,
+    this.order = 1,
+    this.studentId = '',
+    required this.performerName,
+    required this.pieceName,
+    this.instrument = 'Piano',
+    this.backingTrack = 'Không cần',
+    this.readiness = 'preparing',
+    this.durationMin = 3,
+    this.note = '',
+  });
+
+  RecitalItem copyWith({
+    String? id,
+    int? order,
+    String? studentId,
+    String? performerName,
+    String? pieceName,
+    String? instrument,
+    String? backingTrack,
+    String? readiness,
+    int? durationMin,
+    String? note,
+  }) =>
+      RecitalItem(
+        id: id ?? this.id,
+        order: order ?? this.order,
+        studentId: studentId ?? this.studentId,
+        performerName: performerName ?? this.performerName,
+        pieceName: pieceName ?? this.pieceName,
+        instrument: instrument ?? this.instrument,
+        backingTrack: backingTrack ?? this.backingTrack,
+        readiness: readiness ?? this.readiness,
+        durationMin: durationMin ?? this.durationMin,
+        note: note ?? this.note,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'order': order,
+        'studentId': studentId,
+        'performerName': performerName,
+        'pieceName': pieceName,
+        'instrument': instrument,
+        'backingTrack': backingTrack,
+        'readiness': readiness,
+        'durationMin': durationMin,
+        'note': note,
+      };
+
+  factory RecitalItem.fromMap(Map<String, dynamic> map) => RecitalItem(
+        id: (map['id'] as String?) ?? 'rec_${DateTime.now().millisecondsSinceEpoch}',
+        order: (map['order'] as num?)?.toInt() ?? 1,
+        studentId: (map['studentId'] as String?) ?? '',
+        performerName: (map['performerName'] as String?) ?? '',
+        pieceName: (map['pieceName'] as String?) ?? '',
+        instrument: (map['instrument'] as String?) ?? 'Piano',
+        backingTrack: (map['backingTrack'] as String?) ?? 'Không cần',
+        readiness: (map['readiness'] as String?) ?? 'preparing',
+        durationMin: (map['durationMin'] as num?)?.toInt() ?? 3,
+        note: (map['note'] as String?) ?? '',
+      );
 }

@@ -35,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Student> _students = [];
   List<HolidayLog> _holidayLogs = [];
   List<PaymentTransaction> _paymentHistory = [];
+  List<RecitalItem> _recitalItems = [];
   Map<String, dynamic> _parentLoginStats = {};
   List<Map<String, dynamic>> _parentLoginLogs = [];
   List<Map<String, dynamic>> _parentRequests = [];
@@ -73,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final students = await _storage.loadStudents();
       final logs = await _storage.loadHolidayLogs();
       final history = await _storage.loadPaymentHistory();
+      final recitalItems = await _storage.loadRecitalItems();
       final ver = await _storage.loadSyncVersion();
       final pReqs = await _storage.loadParentRequests();
       final pending = await _storage.loadPendingSync();
@@ -82,6 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _students = students;
         _holidayLogs = logs;
         _paymentHistory = history;
+        _recitalItems = recitalItems;
         _syncVersion = ver;
         _parentRequests = pReqs;
         _hasPendingSync = pending;
@@ -115,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     await _storage.saveHolidayLogs(_holidayLogs);
     await _storage.savePaymentHistory(_paymentHistory);
+    await _storage.saveRecitalItems(_recitalItems);
     NotificationService.instance
         .syncAll(_students, _settings.centerName)
         .catchError((_) {});
@@ -139,6 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
       students: _students,
       holidayLogs: _holidayLogs,
       paymentHistory: _paymentHistory,
+      recitalItems: _recitalItems,
       baseVersion: _syncVersion,
       force: force,
     );
@@ -201,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _students = res.students!;
         if (res.holidayLogs != null) _holidayLogs = res.holidayLogs!;
         if (res.paymentHistory != null) _paymentHistory = res.paymentHistory!;
+        if (res.recitalItems != null) _recitalItems = res.recitalItems!;
       if (res.parentLoginStats != null) _parentLoginStats = res.parentLoginStats!;
       if (res.parentLoginLogs != null) _parentLoginLogs = res.parentLoginLogs!;
       if (res.parentRequests != null) {
@@ -214,6 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await _storage.saveStudents(_students);
       await _storage.saveHolidayLogs(_holidayLogs);
       await _storage.savePaymentHistory(_paymentHistory);
+      await _storage.saveRecitalItems(_recitalItems);
       await _storage.saveSyncVersion(_syncVersion);
       if (!silent) _snack(res.message);
     } else {
@@ -1243,6 +1250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               '🏆 Dự thi cuối năm: ${(m.recitalPiece.isNotEmpty ? m.recitalPiece : _memberRecitalFallback(s.recitalPiece, m.name)).isNotEmpty ? (m.recitalPiece.isNotEmpty ? m.recitalPiece : _memberRecitalFallback(s.recitalPiece, m.name)) : 'Chưa chọn'}',
                               style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
                             ),
+                            _buildMediaLinkRow(m.practiceVideoUrl, m.sheetMusicUrl),
                             if (m.teacherComment.isNotEmpty)
                               Text(
                                 '💬 Nhận xét GV: ${m.teacherComment}',
@@ -1266,6 +1274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Color(0xFF92400E),
                     ),
                   ),
+                  _buildMediaLinkRow(s.practiceVideoUrl, s.sheetMusicUrl),
                   if (s.teacherComment.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -2380,6 +2389,11 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Nhập Word / Excel / TXT',
             onPressed: _importFromFile,
             icon: const Icon(Icons.upload_file_outlined),
+          ),
+          IconButton(
+            tooltip: 'Chương trình Biểu diễn (Recital)',
+            onPressed: _openRecitalCoordinatorSheet,
+            icon: const Icon(Icons.emoji_events_outlined),
           ),
           IconButton(
             tooltip: 'Xuất Word / PDF tùy chọn',
@@ -3985,6 +3999,570 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _launchExternalUrl(String raw) async {
+    var u = raw.trim();
+    if (u.isEmpty) return;
+    if (!u.startsWith('http://') && !u.startsWith('https://')) {
+      u = 'https://$u';
+    }
+    final uri = Uri.tryParse(u);
+    if (uri == null) {
+      _snack('Đường dẫn không hợp lệ.');
+      return;
+    }
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      _snack('Không thể mở liên kết: $u');
+    }
+  }
+
+  Widget _buildMediaLinkRow(String videoUrl, String sheetUrl) {
+    final v = videoUrl.trim();
+    final sh = sheetUrl.trim();
+    if (v.isEmpty && sh.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          if (v.isNotEmpty)
+            FilledButton.tonalIcon(
+              onPressed: () => _launchExternalUrl(v),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFE4E6),
+                foregroundColor: const Color(0xFFBE123C),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.play_arrow_rounded, size: 16),
+              label: const Text('Xem Video bài mẫu', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            ),
+          if (sh.isNotEmpty)
+            FilledButton.tonalIcon(
+              onPressed: () => _launchExternalUrl(sh),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE0E7FF),
+                foregroundColor: const Color(0xFF3730A3),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.library_music_outlined, size: 15),
+              label: const Text('Mở Sheet nhạc', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _readinessLabel(String code) {
+    if (code == 'ready') return '✅ Đã sẵn sàng';
+    if (code == 'almost') return '🔵 Gần xong';
+    return '🟡 Đang tập';
+  }
+
+  String _nextReadiness(String code) {
+    if (code == 'preparing') return 'almost';
+    if (code == 'almost') return 'ready';
+    return 'preparing';
+  }
+
+  Color _readinessColor(String code) {
+    if (code == 'ready') return const Color(0xFF047857);
+    if (code == 'almost') return const Color(0xFF0369A1);
+    return const Color(0xFFB45309);
+  }
+
+  Future<void> _openRecitalItemDialog({RecitalItem? existing, VoidCallback? onChanged}) async {
+    final performerCtrl = TextEditingController(text: existing?.performerName ?? '');
+    final pieceCtrl = TextEditingController(text: existing?.pieceName ?? '');
+    final instCtrl = TextEditingController(text: existing?.instrument ?? 'Piano');
+    final durCtrl = TextEditingController(text: '${existing?.durationMin ?? 3}');
+    final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    String backing = existing?.backingTrack ?? 'Không cần';
+    String readiness = existing?.readiness ?? 'preparing';
+    String studentId = existing?.studentId ?? '';
+
+    const backingOpts = ['Không cần', 'Có nhạc beat / MP3', 'Thầy đệm đàn', 'Song tấu / Hòa tấu'];
+    if (!backingOpts.contains(backing)) backing = 'Không cần';
+
+    final activeChoices = <Map<String, String>>[];
+    for (final s in _students.where((x) => !x.isDropped)) {
+      if (s.isGroup && s.memberProfiles.isNotEmpty) {
+        for (final m in s.memberProfiles) {
+          if (m.name.trim().isNotEmpty) {
+            activeChoices.add({'sid': s.id, 'name': m.name.trim(), 'piece': m.recitalPiece.trim()});
+          }
+        }
+      } else {
+        activeChoices.add({'sid': s.id, 'name': s.fullName.trim(), 'piece': s.recitalPiece.trim()});
+      }
+    }
+
+    final saved = await showDialog<RecitalItem>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text(existing != null ? '✏️ Sửa tiết mục biểu diễn' : '🎤 Thêm tiết mục biểu diễn'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (activeChoices.isNotEmpty) ...[
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Chọn nhanh từ học viên (tùy chọn)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: List.generate(
+                      activeChoices.length,
+                      (i) => DropdownMenuItem(
+                        value: i,
+                        child: Text(
+                          activeChoices[i]['piece']!.isNotEmpty
+                              ? '${activeChoices[i]['name']} — ${activeChoices[i]['piece']}'
+                              : activeChoices[i]['name']!,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    onChanged: (idx) {
+                      if (idx == null) return;
+                      final c = activeChoices[idx];
+                      studentId = c['sid'] ?? '';
+                      performerCtrl.text = c['name'] ?? '';
+                      if ((c['piece'] ?? '').isNotEmpty) pieceCtrl.text = c['piece']!;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(
+                  controller: performerCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Học viên / Nhóm biểu diễn *',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: pieceCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên tác phẩm biểu diễn *',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: instCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Nhạc cụ',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 90,
+                      child: TextField(
+                        controller: durCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Phút',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: readiness,
+                  decoration: const InputDecoration(
+                    labelText: 'Độ sẵn sàng',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'preparing', child: Text('🟡 Đang tập')),
+                    DropdownMenuItem(value: 'almost', child: Text('🔵 Gần xong')),
+                    DropdownMenuItem(value: 'ready', child: Text('✅ Đã sẵn sàng')),
+                  ],
+                  onChanged: (v) => setS(() => readiness = v ?? 'preparing'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: backing,
+                  decoration: const InputDecoration(
+                    labelText: 'Nhạc đệm',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: backingOpts.map((b) => DropdownMenuItem(value: b, child: Text(b))).toList(),
+                  onChanged: (v) => setS(() => backing = v ?? 'Không cần'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Ghi chú sân khấu / MC',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () {
+                final perf = performerCtrl.text.trim();
+                final pc = pieceCtrl.text.trim();
+                if (perf.isEmpty || pc.isEmpty) return;
+                final item = RecitalItem(
+                  id: existing?.id ?? 'rec_${DateTime.now().millisecondsSinceEpoch}',
+                  order: existing?.order ?? (_recitalItems.length + 1),
+                  studentId: studentId,
+                  performerName: perf,
+                  pieceName: pc,
+                  instrument: instCtrl.text.trim().isEmpty ? 'Piano' : instCtrl.text.trim(),
+                  backingTrack: backing,
+                  readiness: readiness,
+                  durationMin: (int.tryParse(durCtrl.text.trim()) ?? 3).clamp(1, 30),
+                  note: noteCtrl.text.trim(),
+                );
+                Navigator.pop(ctx, item);
+              },
+              child: const Text('Tiếp tục'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    final ok = await _showConfirmDialog(
+      title: existing != null ? 'Xác nhận lưu thay đổi tiết mục' : 'Xác nhận thêm tiết mục',
+      message: '${existing != null ? 'Lưu thay đổi cho' : 'Thêm vào chương trình'} tiết mục "${saved.pieceName}" — ${saved.performerName}?',
+      cancelText: 'Quay lại',
+      confirmText: existing != null ? 'Lưu thay đổi' : 'Thêm tiết mục',
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      if (existing != null) {
+        final idx = _recitalItems.indexWhere((x) => x.id == existing.id);
+        if (idx != -1) _recitalItems[idx] = saved;
+      } else {
+        _recitalItems.add(saved);
+      }
+      for (int i = 0; i < _recitalItems.length; i++) {
+        _recitalItems[i] = _recitalItems[i].copyWith(order: i + 1);
+      }
+    });
+    await _persistAll();
+    onChanged?.call();
+    _snack(existing != null ? 'Đã cập nhật tiết mục!' : 'Đã thêm tiết mục biểu diễn!');
+  }
+
+  Future<void> _openRecitalCoordinatorSheet() async {
+    String filter = 'all';
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final readyCount = _recitalItems.where((x) => x.readiness == 'ready').length;
+          final almostCount = _recitalItems.where((x) => x.readiness == 'almost').length;
+          final prepCount = _recitalItems.where((x) => x.readiness != 'ready' && x.readiness != 'almost').length;
+          final totalMin = _recitalItems.fold<int>(0, (s, x) => s + x.durationMin);
+          final visible = <MapEntry<int, RecitalItem>>[];
+          for (int i = 0; i < _recitalItems.length; i++) {
+            final it = _recitalItems[i];
+            if (filter == 'all' || it.readiness == filter) {
+              visible.add(MapEntry(i, it));
+            }
+          }
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.9,
+            minChildSize: 0.5,
+            maxChildSize: 0.95,
+            builder: (ctx, scrollCtrl) => Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEA580C)]),
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              '🎤 Điều phối Biểu diễn (Recital)',
+                              style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        'Tổng ${_recitalItems.length} tiết mục (~$totalMin phút) • ✅ $readyCount • 🔵 $almostCount • 🟡 $prepCount',
+                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFFB45309)),
+                            onPressed: () async {
+                              final existingKeys = _recitalItems
+                                  .map((x) => '${x.performerName.trim().toLowerCase()}|${x.pieceName.trim().toLowerCase()}')
+                                  .toSet();
+                              int added = 0;
+                              void tryAdd(String name, String piece, String sid, String cName) {
+                                final nm = name.trim();
+                                final pc = piece.trim();
+                                if (nm.isEmpty || pc.isEmpty) return;
+                                final k = '${nm.toLowerCase()}|${pc.toLowerCase()}';
+                                if (existingKeys.contains(k)) return;
+                                existingKeys.add(k);
+                                _recitalItems.add(RecitalItem(
+                                  id: 'rec_${DateTime.now().millisecondsSinceEpoch}_$added',
+                                  order: _recitalItems.length + 1,
+                                  studentId: sid,
+                                  performerName: nm,
+                                  pieceName: pc,
+                                  instrument: cName.toLowerCase().contains('organ') ? 'Organ' : 'Piano',
+                                ));
+                                added++;
+                              }
+                              for (final s in _students.where((x) => !x.isDropped)) {
+                                final cName = s.courses.isNotEmpty ? s.courses.first.courseName : '';
+                                if (s.isGroup && s.memberProfiles.isNotEmpty) {
+                                  for (final m in s.memberProfiles) {
+                                    tryAdd(m.name, m.recitalPiece, s.id, cName);
+                                  }
+                                } else {
+                                  tryAdd(s.fullName, s.recitalPiece, s.id, cName);
+                                }
+                              }
+                              if (added > 0) {
+                                setState(() {});
+                                setModalState(() {});
+                                await _persistAll();
+                                _snack('Đã gom thêm $added tiết mục từ hồ sơ học viên!');
+                              } else {
+                                _snack('Chưa có học viên nào mới có Bài dự thi cuối năm.');
+                              }
+                            },
+                            icon: const Icon(Icons.auto_awesome, size: 16),
+                            label: const Text('Gom từ học viên', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          ),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E293B), foregroundColor: Colors.white),
+                            onPressed: () => _openRecitalItemDialog(onChanged: () => setModalState(() {})),
+                            icon: const Icon(Icons.add, size: 16),
+                            label: const Text('Thêm tiết mục', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final entry in const [
+                          ['all', 'Tất cả'],
+                          ['ready', '✅ Sẵn sàng'],
+                          ['almost', '🔵 Gần xong'],
+                          ['preparing', '🟡 Đang tập'],
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(entry[1], style: const TextStyle(fontSize: 12)),
+                              selected: filter == entry[0],
+                              onSelected: (_) => setModalState(() => filter = entry[0]),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: visible.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'Chưa có tiết mục nào. Bấm "Gom từ học viên" hoặc "Thêm tiết mục" để bắt đầu sắp xếp chương trình.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.black54),
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          controller: scrollCtrl,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                          itemCount: visible.length,
+                          itemBuilder: (ctx, vi) {
+                            final realIdx = visible[vi].key;
+                            final it = visible[vi].value;
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 15,
+                                          backgroundColor: const Color(0xFFFEF3C7),
+                                          child: Text('#${realIdx + 1}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E))),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(it.performerName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                        ),
+                                        InkWell(
+                                          onTap: () async {
+                                            setState(() {
+                                              _recitalItems[realIdx] = it.copyWith(readiness: _nextReadiness(it.readiness));
+                                            });
+                                            setModalState(() {});
+                                            await _persistAll();
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: _readinessColor(it.readiness).withOpacity(0.12),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Text(
+                                              _readinessLabel(it.readiness),
+                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _readinessColor(it.readiness)),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text('🎵 ${it.pieceName}', style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF92400E))),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '🎹 ${it.instrument} • 🎧 ${it.backingTrack} • ⏱ ${it.durationMin} phút',
+                                      style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+                                    ),
+                                    if (it.note.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text('📝 ${it.note}', style: const TextStyle(fontSize: 11.5, color: Colors.black87)),
+                                    ],
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Đưa lên trên',
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: realIdx == 0
+                                              ? null
+                                              : () async {
+                                                  setState(() {
+                                                    final tmp = _recitalItems[realIdx];
+                                                    _recitalItems[realIdx] = _recitalItems[realIdx - 1];
+                                                    _recitalItems[realIdx - 1] = tmp;
+                                                  });
+                                                  setModalState(() {});
+                                                  await _persistAll();
+                                                },
+                                          icon: const Icon(Icons.arrow_upward, size: 18),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Đưa xuống dưới',
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: realIdx == _recitalItems.length - 1
+                                              ? null
+                                              : () async {
+                                                  setState(() {
+                                                    final tmp = _recitalItems[realIdx];
+                                                    _recitalItems[realIdx] = _recitalItems[realIdx + 1];
+                                                    _recitalItems[realIdx + 1] = tmp;
+                                                  });
+                                                  setModalState(() {});
+                                                  await _persistAll();
+                                                },
+                                          icon: const Icon(Icons.arrow_downward, size: 18),
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: () => _openRecitalItemDialog(existing: it, onChanged: () => setModalState(() {})),
+                                          icon: const Icon(Icons.edit_outlined, size: 16),
+                                          label: const Text('Sửa', style: TextStyle(fontSize: 12)),
+                                        ),
+                                        TextButton.icon(
+                                          style: TextButton.styleFrom(foregroundColor: Colors.red),
+                                          onPressed: () async {
+                                            final ok = await _showConfirmDialog(
+                                              title: 'Xác nhận xóa tiết mục',
+                                              message: 'Bạn có chắc muốn xóa tiết mục "${it.pieceName}" (${it.performerName}) không?',
+                                              cancelText: 'Hủy',
+                                              confirmText: 'Xác nhận xóa',
+                                              danger: true,
+                                            );
+                                            if (!ok) return;
+                                            setState(() {
+                                              _recitalItems.removeWhere((x) => x.id == it.id);
+                                            });
+                                            setModalState(() {});
+                                            await _persistAll();
+                                            _snack('Đã xóa tiết mục.');
+                                          },
+                                          icon: const Icon(Icons.delete_outline, size: 16),
+                                          label: const Text('Xóa', style: TextStyle(fontSize: 12)),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

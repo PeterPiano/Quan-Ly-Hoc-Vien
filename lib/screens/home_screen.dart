@@ -2027,9 +2027,11 @@ class _HomeScreenState extends State<HomeScreen> {
               nextEnd = startDay;
             }
             final nextBonus = c.holidayBonusDays + res.days;
+            final nextPersonal = c.personalMakeupDays + res.days;
             return c.copyWith(
               endDate: nextEnd,
               holidayBonusDays: nextBonus < 0 ? 0 : nextBonus,
+              personalMakeupDays: nextPersonal < 0 ? 0 : nextPersonal,
             );
           }
           if (res.shiftUpcoming && c.status == CourseStatus.upcoming) {

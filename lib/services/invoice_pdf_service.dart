@@ -235,12 +235,12 @@ class InvoicePdfService {
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      '- Chính sách bảo lưu: Học viên nghỉ học từ 01 tháng trở lên vui lòng thông báo để được hỗ trợ bảo lưu khóa học (thời hạn bảo lưu tối đa 03 tháng).',
+                      '- Chính sách nghỉ phép & học bù: Phụ huynh báo nghỉ trước 2-4 tiếng (nghỉ không báo trước tính như đã học). Ưu tiên học bù sang ca khác trong tuần; nếu không xếp được ca bù, khóa học được cộng bù tối đa 4 buổi/khóa (2 tuần = 14 ngày). Nghỉ Lễ/Tết hoặc do trung tâm có việc đột xuất được cộng bù đầy đủ, không tính vào 4 buổi nghỉ cá nhân.',
                       style: pw.TextStyle(font: fontRegular, fontSize: baseSize - 2),
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      '- Chính sách học bù: Đối với các buổi nghỉ, học viên chủ động sắp xếp lịch học bù phù hợp trong thời gian hiệu lực của khóa học.',
+                      '- Chính sách bảo lưu: Học viên nghỉ liên tục từ 02 tuần trở lên vui lòng báo trước để được hỗ trợ bảo lưu khóa học (thời hạn bảo lưu tối đa 03 tháng).',
                       style: pw.TextStyle(font: fontRegular, fontSize: baseSize - 2),
                     ),
                     pw.SizedBox(height: 2),

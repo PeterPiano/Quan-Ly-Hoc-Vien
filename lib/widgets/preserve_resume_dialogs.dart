@@ -236,6 +236,7 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
     ('2 buổi (+7 ngày)', 7, 'Bù 2 buổi nghỉ (1 tuần)'),
     ('3 buổi (+11 ngày)', 11, 'Bù 3 buổi nghỉ'),
     ('4 buổi (+14 ngày)', 14, 'Nghỉ Lễ / Tết (2 tuần)'),
+    ('Việc đột xuất TT (+4 ngày)', 4, 'Trung tâm có việc đột xuất'),
   ];
 
   return showDialog<HolidayBonusResult>(
@@ -411,6 +412,7 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
   CourseEnrollment course, {
   bool hasUpcomingCourse = false,
 }) async {
+  const maxPersonalMakeupDays = 14; // Tối đa 4 buổi = 2 tuần (14 ngày) / khóa
   final reasonCtrl = TextEditingController(text: 'Bù 1 buổi nghỉ');
   final daysCtrl = TextEditingController(text: '4');
   final df = DateFormat('dd/MM/yyyy');
@@ -430,6 +432,12 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
         final days = int.tryParse(daysCtrl.text.trim()) ?? 0;
+        final usedPersonal = course.personalMakeupDays;
+        final remainingQuota =
+            (maxPersonalMakeupDays - usedPersonal).clamp(0, maxPersonalMakeupDays);
+        final exceedsCap =
+            !isSubtract && (usedPersonal >= maxPersonalMakeupDays || (usedPersonal + days) > maxPersonalMakeupDays);
+
         final delta = isSubtract ? -days : days;
         final oldEnd = Student.dateOnly(course.endDate);
         final startDay = Student.dateOnly(course.startDate);
@@ -452,7 +460,46 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                     '${student.fullName} • ${course.courseName}',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Bù nghỉ cá nhân đã dùng:',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            Text(
+                              '$usedPersonal / $maxPersonalMakeupDays ngày (tối đa 4 buổi)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: usedPersonal >= maxPersonalMakeupDays
+                                    ? Colors.red.shade700
+                                    : Colors.indigo.shade800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Nghỉ Lễ/Tết & việc đột xuất của trung tâm không tính vào định mức này.',
+                          style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -487,6 +534,28 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                       ),
                     ],
                   ),
+                  if (exceedsCap && days > 0) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.red.shade300),
+                      ),
+                      child: Text(
+                        remainingQuota <= 0
+                            ? '⚠️ Đã đủ số ngày cộng bù tối đa (4 buổi / 14 ngày), không thể thực hiện!'
+                            : '⚠️ Vượt giới hạn 4 buổi (14 ngày/khóa)! Khóa này chỉ còn cộng bù tối đa $remainingQuota ngày nữa, không thể thực hiện.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.red.shade800,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (course.holidayBonusDays > 0) ...[
                     const SizedBox(height: 8),
                     Container(
@@ -501,7 +570,7 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                         children: [
                           Expanded(
                             child: Text(
-                              'Đã cộng bù khóa này: +${course.holidayBonusDays} ngày',
+                              'Tổng đã cộng bù khóa này: +${course.holidayBonusDays} ngày',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -635,9 +704,30 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
               style: isSubtract
                   ? FilledButton.styleFrom(backgroundColor: Colors.red.shade700)
                   : null,
-              onPressed: () {
+              onPressed: () async {
                 final d = int.tryParse(daysCtrl.text.trim()) ?? 0;
                 if (d <= 0) return;
+                if (!isSubtract && (usedPersonal >= maxPersonalMakeupDays || (usedPersonal + d) > maxPersonalMakeupDays)) {
+                  await showDialog<void>(
+                    context: ctx,
+                    builder: (wCtx) => AlertDialog(
+                      title: const Text('Không thể cộng bù thêm'),
+                      content: Text(
+                        remainingQuota <= 0
+                            ? 'Đã đủ số ngày cộng bù tối đa (4 buổi / 14 ngày trong khóa), không thể thực hiện!'
+                            : 'Đã vượt giới hạn 4 buổi (14 ngày/khóa). Khóa này chỉ còn cộng bù tối đa $remainingQuota ngày nữa, không thể thực hiện!',
+                      ),
+                      actions: [
+                        FilledButton(
+                          onPressed: () => Navigator.pop(wCtx),
+                          child: const Text('Đã hiểu'),
+                        ),
+                      ],
+                    ),
+                  );
+                  return;
+                }
+                if (!ctx.mounted) return;
                 Navigator.pop(
                   ctx,
                   StudentMakeupResult(

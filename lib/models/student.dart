@@ -67,6 +67,7 @@ class CourseEnrollment {
   final int preservedDays;
   final String? pauseReason;
   final int holidayBonusDays;
+  final int personalMakeupDays;
   final int discountPercent;
   final bool isExempt;
 
@@ -83,6 +84,7 @@ class CourseEnrollment {
     this.preservedDays = 0,
     this.pauseReason,
     this.holidayBonusDays = 0,
+    this.personalMakeupDays = 0,
     this.discountPercent = 0,
     this.isExempt = false,
   });
@@ -176,6 +178,7 @@ class CourseEnrollment {
     int? preservedDays,
     String? pauseReason,
     int? holidayBonusDays,
+    int? personalMakeupDays,
     int? discountPercent,
     bool? isExempt,
     bool clearPause = false,
@@ -193,6 +196,7 @@ class CourseEnrollment {
       preservedDays: preservedDays ?? this.preservedDays,
       pauseReason: clearPause ? null : (pauseReason ?? this.pauseReason),
       holidayBonusDays: holidayBonusDays ?? this.holidayBonusDays,
+      personalMakeupDays: personalMakeupDays ?? this.personalMakeupDays,
       discountPercent: discountPercent ?? this.discountPercent,
       isExempt: isExempt ?? this.isExempt,
     );
@@ -211,6 +215,7 @@ class CourseEnrollment {
         'preservedDays': preservedDays,
         'pauseReason': pauseReason,
         'holidayBonusDays': holidayBonusDays,
+        'personalMakeupDays': personalMakeupDays,
         'discountPercent': discountPercent,
         'isExempt': isExempt,
       };
@@ -236,6 +241,7 @@ class CourseEnrollment {
       preservedDays: (map['preservedDays'] as int?) ?? 0,
       pauseReason: map['pauseReason'] as String?,
       holidayBonusDays: (map['holidayBonusDays'] as int?) ?? 0,
+      personalMakeupDays: (map['personalMakeupDays'] as num?)?.toInt() ?? 0,
       discountPercent: (map['discountPercent'] as int?) ?? 0,
       isExempt: (map['isExempt'] as bool?) ?? false,
     );

@@ -220,6 +220,7 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
   final searchCtrl = TextEditingController();
   bool applyAll = true;
   String query = '';
+  final selectedWeekdays = <String>{};
 
   final activePairs = <(Student, CourseEnrollment)>[];
   for (final s in students) {
@@ -238,21 +239,42 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
     ('4 buổi (+14 ngày)', 14, 'Nghỉ Lễ / Tết (2 tuần)'),
     ('Việc đột xuất TT (+4 ngày)', 4, 'Trung tâm có việc đột xuất'),
   ];
+  const weekdays = <String>['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+  void applyWeekdaySelection() {
+    if (selectedWeekdays.isEmpty) return;
+    applyAll = false;
+    selectedIds.clear();
+    for (final pair in activePairs) {
+      final hasMatch = pair.$1.scheduleDays.any((d) => selectedWeekdays.contains(d));
+      if (hasMatch) {
+        selectedIds.add(pair.$2.id);
+      }
+    }
+  }
 
   return showDialog<HolidayBonusResult>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
         final q = query.trim().toLowerCase();
-        final filteredPairs = q.isEmpty
-            ? activePairs
+        var filteredPairs = q.isEmpty
+            ? List<(Student, CourseEnrollment)>.from(activePairs)
             : activePairs.where((pair) {
                 return pair.$1.fullName.toLowerCase().contains(q) ||
-                    pair.$2.courseName.toLowerCase().contains(q);
+                    pair.$2.courseName.toLowerCase().contains(q) ||
+                    pair.$1.scheduleDays.join(' ').toLowerCase().contains(q);
               }).toList();
+        if (selectedWeekdays.isNotEmpty) {
+          filteredPairs.sort((a, b) {
+            final am = selectedIds.contains(a.$2.id) ? 0 : 1;
+            final bm = selectedIds.contains(b.$2.id) ? 0 : 1;
+            return am.compareTo(bm);
+          });
+        }
 
         return AlertDialog(
-          title: const Text('Cộng bù ngày nghỉ Lễ / Tết'),
+          title: const Text('Cộng bù Lễ / Tết / Việc đột xuất'),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
@@ -269,7 +291,8 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                     spacing: 6,
                     runSpacing: 6,
                     children: presets.map((p) {
-                      final isSel = daysCtrl.text.trim() == '${p.$2}';
+                      final isSel = daysCtrl.text.trim() == '${p.$2}' &&
+                          nameCtrl.text.trim() == p.$3;
                       return ChoiceChip(
                         label: Text(p.$1, style: const TextStyle(fontSize: 12)),
                         selected: isSel,
@@ -300,7 +323,92 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50.withOpacity(0.55),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.red.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              '⚡ Chọn nhanh theo Thứ học:',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF9F1239),
+                              ),
+                            ),
+                            if (selectedWeekdays.isNotEmpty)
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed: () => setState(() {
+                                  selectedWeekdays.clear();
+                                }),
+                                child: const Text(
+                                  'Xóa lọc',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: weekdays.map((day) {
+                            final isOn = selectedWeekdays.contains(day);
+                            return FilterChip(
+                              label: Text(
+                                day,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: isOn ? Colors.white : Colors.black87,
+                                ),
+                              ),
+                              selected: isOn,
+                              selectedColor: Colors.red.shade600,
+                              checkmarkColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (_) => setState(() {
+                                if (isOn) {
+                                  selectedWeekdays.remove(day);
+                                } else {
+                                  selectedWeekdays.add(day);
+                                }
+                                if (selectedWeekdays.isNotEmpty) {
+                                  applyWeekdaySelection();
+                                }
+                              }),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          selectedWeekdays.isEmpty
+                              ? 'Bấm chọn Thứ (ví dụ T4) để tự tích đúng học viên học ngày đó.'
+                              : 'Đã tự chọn ${selectedIds.length} khóa học có lịch ${selectedWeekdays.join(", ")} (không trừ vào 4 buổi cá nhân).',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.red.shade900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Cộng cho tất cả khóa đang học'),
@@ -311,7 +419,10 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                       style: const TextStyle(fontSize: 12),
                     ),
                     value: applyAll,
-                    onChanged: (v) => setState(() => applyAll = v),
+                    onChanged: (v) => setState(() {
+                      applyAll = v;
+                      if (v) selectedWeekdays.clear();
+                    }),
                   ),
                   if (!applyAll) ...[
                     TextField(
@@ -319,7 +430,7 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                       onChanged: (v) => setState(() => query = v),
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search, size: 18),
-                        hintText: 'Tìm nhanh tên học viên...',
+                        hintText: 'Tìm nhanh tên học viên hoặc thứ...',
                         isDense: true,
                         border: OutlineInputBorder(),
                       ),
@@ -336,17 +447,21 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                         TextButton(
                           onPressed: () => setState(() {
                             selectedIds.clear();
+                            selectedWeekdays.clear();
                           }),
                           child: const Text('Bỏ chọn hết'),
                         ),
                       ],
                     ),
-                    ...filteredPairs.map(
-                      (pair) => CheckboxListTile(
+                    ...filteredPairs.map((pair) {
+                      final sched = pair.$1.scheduleDays.isNotEmpty
+                          ? pair.$1.scheduleDays.join(', ')
+                          : 'Chưa xếp thứ';
+                      return CheckboxListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(pair.$1.fullName),
-                        subtitle: Text(pair.$2.courseName),
+                        subtitle: Text('${pair.$2.courseName} • $sched'),
                         value: selectedIds.contains(pair.$2.id),
                         onChanged: (v) {
                           setState(() {
@@ -357,8 +472,8 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                             }
                           });
                         },
-                      ),
-                    ),
+                      );
+                    }),
                   ],
                 ],
               ),

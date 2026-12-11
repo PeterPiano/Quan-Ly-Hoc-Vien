@@ -36,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<HolidayLog> _holidayLogs = [];
   List<PaymentTransaction> _paymentHistory = [];
   List<RecitalItem> _recitalItems = [];
+  final Set<String> _expandedCourseHistoryIds = {};
   Map<String, dynamic> _parentLoginStats = {};
   List<Map<String, dynamic>> _parentLoginLogs = [];
   List<Map<String, dynamic>> _parentRequests = [];
@@ -1482,7 +1483,7 @@ class _HomeScreenState extends State<HomeScreen> {
               'Khóa học (${s.courses.length})',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
-            ...s.courses.map((c) => _buildCourseCard(s, c, nested: true)),
+            ..._buildStudentCoursesCollapsible(s, inDetailSheet: true),
             if (txList.isNotEmpty) ...[
               const SizedBox(height: 14),
               Text(
@@ -3132,7 +3133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         ),
-                      ...s.courses.map((c) => _buildCourseCard(s, c, nested: true)),
+                      ..._buildStudentCoursesCollapsible(s),
                     ],
                   ),
                 ),
@@ -4599,5 +4600,152 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     );
+  }
+
+  /// 0 = Khóa đang học (active/preserved & đã bắt đầu), 1 = Khóa tiếp theo (chưa bắt đầu), 2 = Đã hoàn thành
+  int _coursePriority(CourseEnrollment c) {
+    if (c.status == CourseStatus.completed) return 2;
+    final today = CourseEnrollment.dateOnly(DateTime.now());
+    final start = CourseEnrollment.dateOnly(c.startDate);
+    if (start.isAfter(today)) return 1;
+    return 0;
+  }
+
+  List<CourseEnrollment> _sortedCourses(List<CourseEnrollment> list) {
+    final copy = List<CourseEnrollment>.from(list);
+    copy.sort((a, b) {
+      final pa = _coursePriority(a);
+      final pb = _coursePriority(b);
+      if (pa != pb) return pa.compareTo(pb);
+      if (pa == 1) {
+        // Khóa tiếp theo: sắp xếp ngày bắt đầu gần nhất lên trước
+        return a.startDate.compareTo(b.startDate);
+      }
+      // Đang học hoặc Đã hoàn thành: mới nhất lên trước
+      return b.endDate.compareTo(a.endDate);
+    });
+    return copy;
+  }
+
+  List<Widget> _buildStudentCoursesCollapsible(Student s, {bool inDetailSheet = false}) {
+    final sorted = _sortedCourses(s.courses);
+    if (sorted.isEmpty) return const [];
+    final primary = sorted.first;
+    final rest = sorted.length > 1 ? sorted.sublist(1) : const <CourseEnrollment>[];
+    if (rest.isEmpty) {
+      return [_buildCourseCard(s, primary, nested: true)];
+    }
+
+    final upcomingCount = rest.where((c) => _coursePriority(c) == 1).length;
+    final completedCount = rest.where((c) => _coursePriority(c) == 2).length;
+    final otherActiveCount = rest.length - upcomingCount - completedCount;
+
+    final parts = <String>[];
+    if (upcomingCount > 0) parts.add('$upcomingCount khóa tiếp theo');
+    if (otherActiveCount > 0) parts.add('$otherActiveCount khóa khác');
+    if (completedCount > 0) parts.add('$completedCount đã hoàn thành');
+    final summaryText = parts.join(' • ');
+
+    if (inDetailSheet) {
+      bool localExpanded = false;
+      return [
+        _buildCourseCard(s, primary, nested: true),
+        StatefulBuilder(
+          builder: (ctx, setLocal) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setLocal(() => localExpanded = !localExpanded),
+                child: Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.indigo.shade50.withOpacity(0.7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.indigo.shade100),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.history_rounded, size: 16, color: Color(0xFF3730A3)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          localExpanded
+                              ? 'Thu gọn lịch sử khóa học ($summaryText)'
+                              : 'Xem thêm & Lịch sử khóa học ($summaryText)',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF3730A3),
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        localExpanded ? Icons.expand_less : Icons.expand_more,
+                        size: 18,
+                        color: const Color(0xFF3730A3),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (localExpanded)
+                ...rest.map((c) => _buildCourseCard(s, c, nested: true)),
+            ],
+          ),
+        ),
+      ];
+    }
+
+    final isExpanded = _expandedCourseHistoryIds.contains(s.id);
+    return [
+      _buildCourseCard(s, primary, nested: true),
+      InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          setState(() {
+            if (isExpanded) {
+              _expandedCourseHistoryIds.remove(s.id);
+            } else {
+              _expandedCourseHistoryIds.add(s.id);
+            }
+          });
+        },
+        child: Container(
+          margin: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.indigo.shade50.withOpacity(0.65),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.indigo.shade100),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.history_rounded, size: 15, color: Color(0xFF3730A3)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isExpanded
+                      ? 'Thu gọn lịch sử ($summaryText)'
+                      : 'Lịch sử & Khóa khác ($summaryText)',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF3730A3),
+                  ),
+                ),
+              ),
+              Icon(
+                isExpanded ? Icons.expand_less : Icons.expand_more,
+                size: 18,
+                color: const Color(0xFF3730A3),
+              ),
+            ],
+          ),
+        ),
+      ),
+      if (isExpanded) ...rest.map((c) => _buildCourseCard(s, c, nested: true)),
+    ];
   }
 }

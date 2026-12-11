@@ -1999,6 +1999,57 @@ class _HomeScreenState extends State<HomeScreen> {
     _snack('Đã cộng bù +${res.days} ngày (${res.name}) cho $affected khóa học');
   }
 
+  Future<void> _handleStudentMakeupBonus(
+    Student student,
+    CourseEnrollment course,
+  ) async {
+    final hasUpcoming =
+        student.courses.any((c) => c.status == CourseStatus.upcoming);
+    final res = await showStudentMakeupDialog(
+      context,
+      student,
+      course,
+      hasUpcomingCourse: hasUpcoming,
+    );
+    if (res == null) return;
+
+    setState(() {
+      _students = _students.map((s) {
+        if (s.id != student.id) return s;
+        final updatedCourses = s.courses.map((c) {
+          if (c.id == course.id) {
+            return c.addHolidayBonus(res.days);
+          }
+          if (res.shiftUpcoming && c.status == CourseStatus.upcoming) {
+            return c.copyWith(
+              startDate:
+                  Student.dateOnly(c.startDate).add(Duration(days: res.days)),
+              endDate:
+                  Student.dateOnly(c.endDate).add(Duration(days: res.days)),
+            );
+          }
+          return c;
+        }).toList();
+        return s.copyWith(courses: updatedCourses);
+      }).toList();
+
+      _holidayLogs.insert(
+        0,
+        HolidayLog(
+          id: 'hl_${DateTime.now().millisecondsSinceEpoch}',
+          name: '${student.fullName} • ${res.reason}',
+          days: res.days,
+          affectedCount: 1,
+          appliedDate: DateTime.now(),
+        ),
+      );
+    });
+    await _persistAll();
+    _snack(
+      'Đã cộng bù +${res.days} ngày (${res.reason}) cho ${student.fullName}',
+    );
+  }
+
   void _openCustomExportSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -3253,7 +3304,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Hạn học phí: $period${c.holidayBonusDays > 0 ? ' (+${c.holidayBonusDays} ngày lễ/Tết)' : ''}',
+            'Hạn học phí: $period${c.holidayBonusDays > 0 ? ' (+${c.holidayBonusDays} ngày bù)' : ''}',
             style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 8),
@@ -3305,6 +3356,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: const Text('Nhắn Zalo'),
               ),
               if (c.status == CourseStatus.active) ...[
+                OutlinedButton.icon(
+                  onPressed: () => _handleStudentMakeupBonus(s, c),
+                  icon: const Icon(Icons.add_alarm_outlined, size: 15),
+                  label: const Text('+ Bù buổi'),
+                ),
                 OutlinedButton(
                   onPressed: () => _handlePreserve(s, c),
                   child: const Text('Bảo lưu'),

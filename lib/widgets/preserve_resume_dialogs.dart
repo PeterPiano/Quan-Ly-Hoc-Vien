@@ -215,9 +215,11 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
   BuildContext context,
   List<Student> students,
 ) async {
-  final nameCtrl = TextEditingController(text: 'Nghỉ Tết Nguyên Đán');
-  final daysCtrl = TextEditingController(text: '14');
+  final nameCtrl = TextEditingController(text: 'Nghỉ Lễ / Tết');
+  final daysCtrl = TextEditingController(text: '7');
+  final searchCtrl = TextEditingController();
   bool applyAll = true;
+  String query = '';
 
   final activePairs = <(Student, CourseEnrollment)>[];
   for (final s in students) {
@@ -229,10 +231,25 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
   }
   final selectedIds = activePairs.map((e) => e.$2.id).toSet();
 
+  const presets = <(String, int, String)>[
+    ('1 buổi (+4 ngày)', 4, 'Bù 1 buổi nghỉ'),
+    ('2 buổi (+7 ngày)', 7, 'Bù 2 buổi nghỉ (1 tuần)'),
+    ('3 buổi (+11 ngày)', 11, 'Bù 3 buổi nghỉ'),
+    ('4 buổi (+14 ngày)', 14, 'Nghỉ Lễ / Tết (2 tuần)'),
+  ];
+
   return showDialog<HolidayBonusResult>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
+        final q = query.trim().toLowerCase();
+        final filteredPairs = q.isEmpty
+            ? activePairs
+            : activePairs.where((pair) {
+                return pair.$1.fullName.toLowerCase().contains(q) ||
+                    pair.$2.courseName.toLowerCase().contains(q);
+              }).toList();
+
         return AlertDialog(
           title: const Text('Cộng bù ngày nghỉ Lễ / Tết'),
           content: SizedBox(
@@ -242,10 +259,33 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const Text(
+                    'Chọn nhanh theo số buổi (lịch 2 buổi/tuần):',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: presets.map((p) {
+                      final isSel = daysCtrl.text.trim() == '${p.$2}';
+                      return ChoiceChip(
+                        label: Text(p.$1, style: const TextStyle(fontSize: 12)),
+                        selected: isSel,
+                        onSelected: (_) {
+                          setState(() {
+                            daysCtrl.text = '${p.$2}';
+                            nameCtrl.text = p.$3;
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: nameCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Tên kỳ nghỉ Lễ / Tết',
+                      labelText: 'Lý do / Tên kỳ nghỉ',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -253,8 +293,9 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                   TextField(
                     controller: daysCtrl,
                     keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Số ngày cộng bù (ví dụ: 14)',
+                      labelText: 'Số ngày cộng bù (tự điền hoặc nhập tay)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -262,11 +303,44 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Cộng cho tất cả khóa đang học'),
+                    subtitle: Text(
+                      applyAll
+                          ? 'Áp dụng cho toàn bộ ${activePairs.length} khóa đang học'
+                          : 'Đang chọn ${selectedIds.length}/${activePairs.length} khóa',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                     value: applyAll,
                     onChanged: (v) => setState(() => applyAll = v),
                   ),
-                  if (!applyAll)
-                    ...activePairs.map(
+                  if (!applyAll) ...[
+                    TextField(
+                      controller: searchCtrl,
+                      onChanged: (v) => setState(() => query = v),
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search, size: 18),
+                        hintText: 'Tìm nhanh tên học viên...',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: () => setState(() {
+                            selectedIds.addAll(filteredPairs.map((e) => e.$2.id));
+                          }),
+                          child: const Text('Chọn tất cả'),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            selectedIds.clear();
+                          }),
+                          child: const Text('Bỏ chọn hết'),
+                        ),
+                      ],
+                    ),
+                    ...filteredPairs.map(
                       (pair) => CheckboxListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
@@ -284,6 +358,7 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                         },
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -297,6 +372,7 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
               onPressed: () {
                 final days = int.tryParse(daysCtrl.text.trim()) ?? 0;
                 if (days <= 0) return;
+                if (!applyAll && selectedIds.isEmpty) return;
                 Navigator.pop(
                   ctx,
                   HolidayBonusResult(
@@ -309,6 +385,178 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
                 );
               },
               child: const Text('Áp dụng cộng bù'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class StudentMakeupResult {
+  final String reason;
+  final int days;
+  final bool shiftUpcoming;
+
+  StudentMakeupResult({
+    required this.reason,
+    required this.days,
+    required this.shiftUpcoming,
+  });
+}
+
+Future<StudentMakeupResult?> showStudentMakeupDialog(
+  BuildContext context,
+  Student student,
+  CourseEnrollment course, {
+  bool hasUpcomingCourse = false,
+}) async {
+  final reasonCtrl = TextEditingController(text: 'Bù 1 buổi nghỉ');
+  final daysCtrl = TextEditingController(text: '4');
+  final df = DateFormat('dd/MM/yyyy');
+  bool shiftUpcoming = hasUpcomingCourse;
+
+  const presets = <(String, int, String)>[
+    ('1 buổi (+4 ngày)', 4, 'Bù 1 buổi nghỉ'),
+    ('1 buổi ca xa (+5 ngày)', 5, 'Bù 1 buổi nghỉ'),
+    ('2 buổi (+7 ngày)', 7, 'Bù 2 buổi nghỉ (1 tuần)'),
+    ('3 buổi (+11 ngày)', 11, 'Bù 3 buổi nghỉ'),
+    ('4 buổi (+14 ngày)', 14, 'Bù 4 buổi nghỉ (2 tuần)'),
+  ];
+
+  return showDialog<StudentMakeupResult>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final days = int.tryParse(daysCtrl.text.trim()) ?? 0;
+        final oldEnd = Student.dateOnly(course.endDate);
+        final newEnd = days > 0 ? oldEnd.add(Duration(days: days)) : oldEnd;
+
+        return AlertDialog(
+          title: const Text('Cộng bù buổi nghỉ'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${student.fullName} • ${course.courseName}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Chọn nhanh số buổi học viên xin nghỉ:',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: presets.map((p) {
+                      final isSel = daysCtrl.text.trim() == '${p.$2}';
+                      return ChoiceChip(
+                        label: Text(p.$1, style: const TextStyle(fontSize: 12)),
+                        selected: isSel,
+                        onSelected: (_) {
+                          setState(() {
+                            daysCtrl.text = '${p.$2}';
+                            reasonCtrl.text = p.$3;
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.indigo.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.indigo.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Hạn cũ: ${df.format(oldEnd)}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          days > 0
+                              ? 'Hạn mới: ${df.format(newEnd)} (+$days ngày)'
+                              : 'Vui lòng nhập số ngày > 0',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: days > 0 ? Colors.indigo.shade900 : Colors.red,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: daysCtrl,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'Số ngày cộng bù (tự điền theo buổi)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: reasonCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Ghi chú lý do bù',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (hasUpcomingCourse) ...[
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Dời luôn ngày Khóa tiếp theo',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      subtitle: const Text(
+                        'Tránh trùng lịch với khóa học kế tiếp đã tạo sẵn',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                      value: shiftUpcoming,
+                      onChanged: (v) => setState(() => shiftUpcoming = v),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final d = int.tryParse(daysCtrl.text.trim()) ?? 0;
+                if (d <= 0) return;
+                Navigator.pop(
+                  ctx,
+                  StudentMakeupResult(
+                    reason: reasonCtrl.text.trim().isEmpty
+                        ? 'Bù buổi nghỉ'
+                        : reasonCtrl.text.trim(),
+                    days: d,
+                    shiftUpcoming: shiftUpcoming,
+                  ),
+                );
+              },
+              child: const Text('Xác nhận cộng bù'),
             ),
           ],
         );

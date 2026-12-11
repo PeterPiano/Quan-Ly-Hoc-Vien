@@ -2013,12 +2013,24 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (res == null) return;
 
+    final isSub = res.days < 0;
+    final absDays = res.days.abs();
+
     setState(() {
       _students = _students.map((s) {
         if (s.id != student.id) return s;
         final updatedCourses = s.courses.map((c) {
           if (c.id == course.id) {
-            return c.addHolidayBonus(res.days);
+            final startDay = Student.dateOnly(c.startDate);
+            var nextEnd = Student.dateOnly(c.endDate).add(Duration(days: res.days));
+            if (isSub && nextEnd.isBefore(startDay)) {
+              nextEnd = startDay;
+            }
+            final nextBonus = c.holidayBonusDays + res.days;
+            return c.copyWith(
+              endDate: nextEnd,
+              holidayBonusDays: nextBonus < 0 ? 0 : nextBonus,
+            );
           }
           if (res.shiftUpcoming && c.status == CourseStatus.upcoming) {
             return c.copyWith(
@@ -2046,7 +2058,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     await _persistAll();
     _snack(
-      'Đã cộng bù +${res.days} ngày (${res.reason}) cho ${student.fullName}',
+      isSub
+          ? 'Đã trừ bù -$absDays ngày (${res.reason}) cho ${student.fullName}'
+          : 'Đã cộng bù +$absDays ngày (${res.reason}) cho ${student.fullName}',
     );
   }
 
@@ -4073,7 +4087,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ..._holidayLogs.map(
           (l) => ListTile(
             leading: const Icon(Icons.celebration_outlined),
-            title: Text('${l.name} (+${l.days} ngày)'),
+            title: Text('${l.name} (${l.days >= 0 ? '+${l.days}' : '${l.days}'} ngày)'),
             subtitle: Text('${_df.format(l.appliedDate)} • ${l.affectedCount} khóa học'),
           ),
         ),

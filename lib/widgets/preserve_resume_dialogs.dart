@@ -395,7 +395,7 @@ Future<HolidayBonusResult?> showHolidayBonusDialog(
 
 class StudentMakeupResult {
   final String reason;
-  final int days;
+  final int days; // positive = add, negative = subtract/undo
   final bool shiftUpcoming;
 
   StudentMakeupResult({
@@ -415,13 +415,14 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
   final daysCtrl = TextEditingController(text: '4');
   final df = DateFormat('dd/MM/yyyy');
   bool shiftUpcoming = hasUpcomingCourse;
+  bool isSubtract = false;
 
   const presets = <(String, int, String)>[
-    ('1 buổi (+4 ngày)', 4, 'Bù 1 buổi nghỉ'),
-    ('1 buổi ca xa (+5 ngày)', 5, 'Bù 1 buổi nghỉ'),
-    ('2 buổi (+7 ngày)', 7, 'Bù 2 buổi nghỉ (1 tuần)'),
-    ('3 buổi (+11 ngày)', 11, 'Bù 3 buổi nghỉ'),
-    ('4 buổi (+14 ngày)', 14, 'Bù 4 buổi nghỉ (2 tuần)'),
+    ('1 buổi (4 ngày)', 4, '1 buổi nghỉ'),
+    ('1 buổi ca xa (5 ngày)', 5, '1 buổi nghỉ'),
+    ('2 buổi (7 ngày)', 7, '2 buổi nghỉ (1 tuần)'),
+    ('3 buổi (11 ngày)', 11, '3 buổi nghỉ'),
+    ('4 buổi (14 ngày)', 14, '4 buổi nghỉ (2 tuần)'),
   ];
 
   return showDialog<StudentMakeupResult>(
@@ -429,11 +430,17 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
         final days = int.tryParse(daysCtrl.text.trim()) ?? 0;
+        final delta = isSubtract ? -days : days;
         final oldEnd = Student.dateOnly(course.endDate);
-        final newEnd = days > 0 ? oldEnd.add(Duration(days: days)) : oldEnd;
+        final startDay = Student.dateOnly(course.startDate);
+        DateTime newEnd = days > 0 ? oldEnd.add(Duration(days: delta)) : oldEnd;
+        if (isSubtract && newEnd.isBefore(startDay)) {
+          newEnd = startDay;
+        }
+        final sign = isSubtract ? '-' : '+';
 
         return AlertDialog(
-          title: const Text('Cộng bù buổi nghỉ'),
+          title: const Text('Cộng bù / Hoàn tác buổi nghỉ'),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
@@ -445,9 +452,87 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                     '${student.fullName} • ${course.courseName}',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(
+                            child: Text('+ Cộng bù', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                          ),
+                          selected: !isSubtract,
+                          onSelected: (_) => setState(() {
+                            isSubtract = false;
+                            if (reasonCtrl.text.startsWith('Hoàn tác ')) {
+                              reasonCtrl.text = reasonCtrl.text.replaceFirst('Hoàn tác ', 'Bù ');
+                            }
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(
+                            child: Text('↩ Trừ bù / Hoàn tác', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                          ),
+                          selected: isSubtract,
+                          selectedColor: Colors.red.shade100,
+                          onSelected: (_) => setState(() {
+                            isSubtract = true;
+                            if (reasonCtrl.text.startsWith('Bù ')) {
+                              reasonCtrl.text = reasonCtrl.text.replaceFirst('Bù ', 'Hoàn tác ');
+                            }
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (course.holidayBonusDays > 0) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.amber.shade300),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Đã cộng bù khóa này: +${course.holidayBonusDays} ngày',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.amber.shade900,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.red.shade700,
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () => setState(() {
+                              isSubtract = true;
+                              daysCtrl.text = '${course.holidayBonusDays}';
+                              reasonCtrl.text = 'Hoàn tác toàn bộ ${course.holidayBonusDays} ngày đã bù';
+                            }),
+                            child: const Text(
+                              '↩ Trừ hết',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   const Text(
-                    'Chọn nhanh số buổi học viên xin nghỉ:',
+                    'Chọn nhanh số buổi (lịch 2 buổi/tuần):',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
@@ -459,10 +544,11 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                       return ChoiceChip(
                         label: Text(p.$1, style: const TextStyle(fontSize: 12)),
                         selected: isSel,
+                        selectedColor: isSubtract ? Colors.red.shade100 : null,
                         onSelected: (_) {
                           setState(() {
                             daysCtrl.text = '${p.$2}';
-                            reasonCtrl.text = p.$3;
+                            reasonCtrl.text = isSubtract ? 'Hoàn tác ${p.$3}' : 'Bù ${p.$3}';
                           });
                         },
                       );
@@ -473,9 +559,11 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.indigo.shade50,
+                      color: isSubtract ? Colors.red.shade50 : Colors.indigo.shade50,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.indigo.shade200),
+                      border: Border.all(
+                        color: isSubtract ? Colors.red.shade200 : Colors.indigo.shade200,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,12 +575,14 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                         const SizedBox(height: 2),
                         Text(
                           days > 0
-                              ? 'Hạn mới: ${df.format(newEnd)} (+$days ngày)'
+                              ? 'Hạn mới: ${df.format(newEnd)} ($sign$days ngày)'
                               : 'Vui lòng nhập số ngày > 0',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: days > 0 ? Colors.indigo.shade900 : Colors.red,
+                            color: days > 0
+                                ? (isSubtract ? Colors.red.shade800 : Colors.indigo.shade900)
+                                : Colors.red,
                           ),
                         ),
                       ],
@@ -504,7 +594,7 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Số ngày cộng bù (tự điền theo buổi)',
+                      labelText: 'Số ngày (tự điền theo buổi)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -512,7 +602,7 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                   TextField(
                     controller: reasonCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Ghi chú lý do bù',
+                      labelText: 'Ghi chú lý do',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -525,7 +615,7 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                         style: TextStyle(fontSize: 13),
                       ),
                       subtitle: const Text(
-                        'Tránh trùng lịch với khóa học kế tiếp đã tạo sẵn',
+                        'Tự động cộng/trừ số ngày tương ứng cho khóa kế tiếp',
                         style: TextStyle(fontSize: 11.5),
                       ),
                       value: shiftUpcoming,
@@ -542,6 +632,9 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
               child: const Text('Hủy'),
             ),
             FilledButton(
+              style: isSubtract
+                  ? FilledButton.styleFrom(backgroundColor: Colors.red.shade700)
+                  : null,
               onPressed: () {
                 final d = int.tryParse(daysCtrl.text.trim()) ?? 0;
                 if (d <= 0) return;
@@ -549,14 +642,14 @@ Future<StudentMakeupResult?> showStudentMakeupDialog(
                   ctx,
                   StudentMakeupResult(
                     reason: reasonCtrl.text.trim().isEmpty
-                        ? 'Bù buổi nghỉ'
+                        ? (isSubtract ? 'Hoàn tác cộng bù' : 'Bù buổi nghỉ')
                         : reasonCtrl.text.trim(),
-                    days: d,
+                    days: isSubtract ? -d : d,
                     shiftUpcoming: shiftUpcoming,
                   ),
                 );
               },
-              child: const Text('Xác nhận cộng bù'),
+              child: Text(isSubtract ? 'Xác nhận trừ bù' : 'Xác nhận cộng bù'),
             ),
           ],
         );

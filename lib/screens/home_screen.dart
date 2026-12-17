@@ -120,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _storage.saveHolidayLogs(_holidayLogs);
     await _storage.savePaymentHistory(_paymentHistory);
     await _storage.saveRecitalItems(_recitalItems);
+    await _storage.saveSettings(_settings);
     NotificationService.instance
         .syncAll(_students, _settings.centerName)
         .catchError((_) {});
@@ -786,6 +787,25 @@ class _HomeScreenState extends State<HomeScreen> {
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
             FilledButton(
               onPressed: () {
+                final pendingName = spNameCtrl.text.trim();
+                if (pendingName.isNotEmpty) {
+                  final pendingAmt = int.tryParse(spAmtCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                  if (editingSponsorIdx >= 0 && editingSponsorIdx < sponsors.length) {
+                    sponsors[editingSponsorIdx] = {
+                      ...sponsors[editingSponsorIdx],
+                      'name': pendingName,
+                      'amount': pendingAmt,
+                      'giftNote': spGiftCtrl.text.trim(),
+                    };
+                  } else {
+                    sponsors.add({
+                      'id': 'sp_${DateTime.now().millisecondsSinceEpoch}',
+                      'name': pendingName,
+                      'amount': pendingAmt,
+                      'giftNote': spGiftCtrl.text.trim(),
+                    });
+                  }
+                }
                 final iso = '${DateFormat('yyyy-MM-dd').format(pickedDate)}T${pickedTime.hour.toString().padLeft(2, '0')}:${pickedTime.minute.toString().padLeft(2, '0')}';
                 Navigator.pop(
                   ctx,
@@ -800,7 +820,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     eventGalleryDriveUrl: galleryUrlCtrl.text.trim(),
                     eventSponsorNote: sponsorCtrl.text.trim(),
                     portalTheme: portalTheme,
-                    eventSponsors: sponsors,
+                    eventSponsors: List<Map<String, dynamic>>.from(sponsors),
                   ),
                 );
               },
@@ -812,6 +832,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (saved != null) {
       setState(() => _settings = saved);
+      await _storage.saveSettings(saved);
       await _persistAll();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

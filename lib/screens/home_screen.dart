@@ -2435,7 +2435,8 @@ class _HomeScreenState extends State<HomeScreen> {
           other.id != c.id &&
           other.status != CourseStatus.completed &&
           other.status != CourseStatus.preserved &&
-          !CourseEnrollment.dateOnly(other.startDate).isBefore(endDay));
+          (!CourseEnrollment.dateOnly(other.startDate).isBefore(endDay) ||
+              CourseEnrollment.dateOnly(other.endDate).isAfter(endDay)));
     }
 
     final reminderList = all
@@ -2449,7 +2450,7 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           final rem = c.remainingDays();
           // 1. Chưa nộp học phí: chỉ nhắc khi quá hạn (< 0) hoặc còn <= 10 ngày đến hạn
-          if (!c.isPaid) return rem <= 10;
+          if (!c.isPaid) return !_hasPaidFollowupCourse(e.$1, c) && rem <= 10;
           // 2. Đã nộp học phí & đang học: chỉ nhắc khi sắp hết khóa (<= 10 ngày) và chưa tạo khóa kế tiếp
           if (c.status == CourseStatus.active &&
               rem <= 10 &&
@@ -3233,6 +3234,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  bool _hasPaidFollowupCourse(Student s, CourseEnrollment c) {
+    final endDay = CourseEnrollment.dateOnly(c.endDate);
+    return s.courses.any((other) =>
+        other.id != c.id &&
+        other.status != CourseStatus.completed &&
+        other.status != CourseStatus.preserved &&
+        (other.isPaid || other.isExempt) &&
+        (!CourseEnrollment.dateOnly(other.startDate).isBefore(endDay) ||
+            CourseEnrollment.dateOnly(other.endDate).isAfter(endDay)));
+  }
+
   Widget _buildCourseCard(
     Student s,
     CourseEnrollment c, {
@@ -3240,18 +3252,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     final period = '${_df.format(c.startDate)} - ${_df.format(c.endDate)}';
     final days = c.remainingDays();
-    final overdue = c.isOverdue();
-    final dueSoon = c.isDueSoon();
+    final supersededByPaid = _hasPaidFollowupCourse(s, c);
+    final isEffectivelyCompleted =
+        c.status == CourseStatus.completed || (days < 0 && supersededByPaid);
+    final overdue = !supersededByPaid && c.isOverdue();
+    final dueSoon = !supersededByPaid && c.isDueSoon();
 
     Color borderColor = Colors.grey.shade300;
     double borderWidth = 1.0;
-    Color bgColor = c.status == CourseStatus.completed
+    Color bgColor = isEffectivelyCompleted
         ? Colors.grey.shade100
         : Colors.white;
     Color badgeColor = Colors.green.shade700;
     String badgeText = 'Còn $days ngày';
 
-    if (c.status == CourseStatus.completed) {
+    if (isEffectivelyCompleted) {
       badgeColor = Colors.grey.shade600;
       badgeText = 'Đã hoàn thành';
     } else if (c.status == CourseStatus.preserved) {
@@ -4704,11 +4719,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return 0;
   }
 
-  List<CourseEnrollment> _sortedCourses(List<CourseEnrollment> list) {
+  List<CourseEnrollment> _sortedCourses(List<CourseEnrollment> list, [Student? student]) {
+    int effPrio(CourseEnrollment c) {
+      if (student != null && c.remainingDays() < 0 && _hasPaidFollowupCourse(student, c)) {
+        return 2;
+      }
+      return _coursePriority(c);
+    }
     final copy = List<CourseEnrollment>.from(list);
     copy.sort((a, b) {
-      final pa = _coursePriority(a);
-      final pb = _coursePriority(b);
+      final pa = effPrio(a);
+      final pb = effPrio(b);
       if (pa != pb) return pa.compareTo(pb);
       if (pa == 1) {
         // Khóa tiếp theo: sắp xếp ngày bắt đầu gần nhất lên trước
@@ -4721,7 +4742,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<Widget> _buildStudentCoursesCollapsible(Student s, {bool inDetailSheet = false}) {
-    final sorted = _sortedCourses(s.courses);
+    final sorted = _sortedCourses(s.courses, s);
     if (sorted.isEmpty) return const [];
     final primary = sorted.first;
     final rest = sorted.length > 1 ? sorted.sublist(1) : const <CourseEnrollment>[];

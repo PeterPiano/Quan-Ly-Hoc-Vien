@@ -13,6 +13,7 @@ class GoogleSyncResult {
   final List<HolidayLog>? holidayLogs;
   final List<PaymentTransaction>? paymentHistory;
   final List<RecitalItem>? recitalItems;
+  final Map<String, dynamic>? concertScores;
   final Map<String, dynamic>? parentLoginStats;
   final List<Map<String, dynamic>>? parentLoginLogs;
   final List<Map<String, dynamic>>? parentRequests;
@@ -28,6 +29,7 @@ class GoogleSyncResult {
     this.holidayLogs,
     this.paymentHistory,
     this.recitalItems,
+    this.concertScores,
     this.parentLoginStats,
     this.parentLoginLogs,
     this.parentRequests,
@@ -97,6 +99,7 @@ class GoogleSyncService {
     required List<HolidayLog> holidayLogs,
     required List<PaymentTransaction> paymentHistory,
     List<RecitalItem> recitalItems = const [],
+    Map<String, dynamic>? concertScores,
     required int baseVersion,
     bool force = false,
   }) async {
@@ -115,6 +118,7 @@ class GoogleSyncService {
           'holidayLogs': holidayLogs.map((e) => e.toMap()).toList(),
           'paymentHistory': paymentHistory.map((e) => e.toMap()).toList(),
           'recitalItems': recitalItems.map((e) => e.toMap()).toList(),
+          if (concertScores != null) 'concertScores': concertScores,
           'students': students.map((e) => e.toMap()).toList(),
         },
       };
@@ -268,6 +272,7 @@ class GoogleSyncService {
         holidayLogs: remoteLogs,
         paymentHistory: remoteHistory,
         recitalItems: remoteRecital,
+        concertScores: state['concertScores'] is Map ? Map<String, dynamic>.from(state['concertScores'] as Map) : null,
         parentLoginStats: decoded['parentLoginStats'] is Map
             ? Map<String, dynamic>.from(decoded['parentLoginStats'] as Map)
             : null,
@@ -361,5 +366,46 @@ class GoogleSyncService {
     } catch (_) {
       return GoogleSyncResult(ok: false, message: 'Lỗi mạng khi xác nhận yêu cầu.');
     }
+  }
+
+  static Future<Map<String, dynamic>?> fetchConcertVotesAdmin(AppSettings settings) async {
+    if (!settings.hasGoogleSync) return null;
+    try {
+      final baseUrl = settings.googleSyncUrl.trim();
+      final sep = baseUrl.contains('?') ? '&' : '?';
+      final uri = Uri.parse(
+        '$baseUrl${sep}action=concert_votes_admin&key=${Uri.encodeComponent(settings.googleSyncKey.trim())}&_t=${DateTime.now().millisecondsSinceEpoch}',
+      );
+      final res = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final decoded = json.decode(res.body) as Map<String, dynamic>;
+        if (decoded['ok'] == true && decoded['votes'] is Map) {
+          return Map<String, dynamic>.from(decoded['votes'] as Map);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> resetConcertVotesAdmin(AppSettings settings) async {
+    if (!settings.hasGoogleSync) return null;
+    try {
+      final uri = Uri.parse(settings.googleSyncUrl.trim());
+      final res = await _postFollowRedirect(
+        uri,
+        json.encode({
+          'action': 'reset_concert_votes',
+          'key': settings.googleSyncKey.trim(),
+        }),
+        timeout: const Duration(seconds: 15),
+      );
+      if (res.statusCode == 200) {
+        final decoded = json.decode(res.body) as Map<String, dynamic>;
+        if (decoded['ok'] == true && decoded['votes'] is Map) {
+          return Map<String, dynamic>.from(decoded['votes'] as Map);
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 }

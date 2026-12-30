@@ -28,6 +28,8 @@ class AppSettings {
   final String timetableNote;
   final String eventDetails;
   final String eventSponsorNote;
+  final bool eventSponsorNoteEnabled;
+  final bool eventSponsorsEnabled;
   final String eventGalleryTitle;
   final String eventGalleryDriveUrl;
   final String portalTheme;
@@ -59,6 +61,8 @@ class AppSettings {
     this.timetableNote = 'Tuần học 2 buổi (học viên đăng ký theo ca phù hợp). Liên hệ đổi ca: 0964 927 464 (Thầy Hùng).',
     this.eventDetails = '',
     this.eventSponsorNote = '',
+    this.eventSponsorNoteEnabled = true,
+    this.eventSponsorsEnabled = true,
     this.eventGalleryTitle = 'Kho Ảnh & Video Sự Kiện',
     this.eventGalleryDriveUrl = '',
     this.portalTheme = 'none',
@@ -94,6 +98,8 @@ class AppSettings {
     String? timetableNote,
     String? eventDetails,
     String? eventSponsorNote,
+    bool? eventSponsorNoteEnabled,
+    bool? eventSponsorsEnabled,
     String? eventGalleryTitle,
     String? eventGalleryDriveUrl,
     String? portalTheme,
@@ -125,6 +131,8 @@ class AppSettings {
       timetableNote: timetableNote ?? this.timetableNote,
       eventDetails: eventDetails ?? this.eventDetails,
       eventSponsorNote: eventSponsorNote ?? this.eventSponsorNote,
+      eventSponsorNoteEnabled: eventSponsorNoteEnabled ?? this.eventSponsorNoteEnabled,
+      eventSponsorsEnabled: eventSponsorsEnabled ?? this.eventSponsorsEnabled,
       eventGalleryTitle: eventGalleryTitle ?? this.eventGalleryTitle,
       eventGalleryDriveUrl: eventGalleryDriveUrl ?? this.eventGalleryDriveUrl,
       portalTheme: portalTheme ?? this.portalTheme,
@@ -157,6 +165,8 @@ class AppSettings {
       'timetableNote': timetableNote,
       'eventDetails': eventDetails,
       'eventSponsorNote': eventSponsorNote,
+      'eventSponsorNoteEnabled': eventSponsorNoteEnabled,
+      'eventSponsorsEnabled': eventSponsorsEnabled,
       'eventGalleryTitle': eventGalleryTitle,
       'eventGalleryDriveUrl': eventGalleryDriveUrl,
       'portalTheme': portalTheme,
@@ -196,6 +206,8 @@ class AppSettings {
         timetableNote: map.containsKey('timetableNote') ? ((map['timetableNote'] as String?) ?? '') : 'Tuần học 2 buổi (học viên đăng ký theo ca phù hợp). Liên hệ đổi ca: 0964 927 464 (Thầy Hùng).',
         eventDetails: (map['eventDetails'] as String?) ?? '',
         eventSponsorNote: (map['eventSponsorNote'] as String?) ?? '',
+        eventSponsorNoteEnabled: map['eventSponsorNoteEnabled'] != false,
+        eventSponsorsEnabled: map['eventSponsorsEnabled'] != false,
         eventGalleryTitle: (map['eventGalleryTitle'] as String?) ?? 'Kho Ảnh & Video Sự Kiện',
         eventGalleryDriveUrl: (map['eventGalleryDriveUrl'] as String?) ?? '',
         portalTheme: (map['portalTheme'] as String?) ?? 'none',
@@ -218,6 +230,7 @@ class StorageService {
   static const _pendingSyncKey = 'hm_pending_sync_v1';
   static const _parentRequestsKey = 'hm_parent_requests_v1';
   static const _recitalItemsKey = 'hm_recital_items_v1';
+  static const _concertScoresKey = 'hung_music_concert_scores_v1';
 
   Future<AppSettings> loadSettings() async {
     try {
@@ -411,6 +424,29 @@ class StorageService {
         _recitalItemsKey,
         json.encode(items.map((e) => e.toMap()).toList()),
       );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> loadConcertScores() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_concertScoresKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = json.decode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> saveConcertScores(Map<String, dynamic>? scores) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (scores == null) return await prefs.remove(_concertScoresKey);
+      return await prefs.setString(_concertScoresKey, json.encode(scores));
     } catch (_) {
       return false;
     }

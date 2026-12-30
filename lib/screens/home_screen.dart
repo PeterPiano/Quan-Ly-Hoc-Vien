@@ -21,6 +21,7 @@ import '../widgets/preserve_resume_dialogs.dart';
 import '../widgets/student_form_sheet.dart';
 import '../widgets/zalo_reminder_dialog.dart';
 import '../widgets/custom_export_sheet.dart';
+import 'concert_scoring_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -36,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<HolidayLog> _holidayLogs = [];
   List<PaymentTransaction> _paymentHistory = [];
   List<RecitalItem> _recitalItems = [];
+  Map<String, dynamic>? _concertScores;
   final Set<String> _expandedCourseHistoryIds = {};
   Map<String, dynamic> _parentLoginStats = {};
   List<Map<String, dynamic>> _parentLoginLogs = [];
@@ -76,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final logs = await _storage.loadHolidayLogs();
       final history = await _storage.loadPaymentHistory();
       final recitalItems = await _storage.loadRecitalItems();
+      final concertScores = await _storage.loadConcertScores();
       final ver = await _storage.loadSyncVersion();
       final pReqs = await _storage.loadParentRequests();
       final pending = await _storage.loadPendingSync();
@@ -86,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _holidayLogs = logs;
         _paymentHistory = history;
         _recitalItems = recitalItems;
+        _concertScores = concertScores;
         _syncVersion = ver;
         _parentRequests = pReqs;
         _hasPendingSync = pending;
@@ -146,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
       holidayLogs: _holidayLogs,
       paymentHistory: _paymentHistory,
       recitalItems: _recitalItems,
+      concertScores: _concertScores,
       baseVersion: _syncVersion,
       force: force,
     );
@@ -209,6 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (res.holidayLogs != null) _holidayLogs = res.holidayLogs!;
         if (res.paymentHistory != null) _paymentHistory = res.paymentHistory!;
         if (res.recitalItems != null) _recitalItems = res.recitalItems!;
+        if (res.concertScores != null) _concertScores = res.concertScores;
       if (res.parentLoginStats != null) _parentLoginStats = res.parentLoginStats!;
       if (res.parentLoginLogs != null) _parentLoginLogs = res.parentLoginLogs!;
       if (res.parentRequests != null) {
@@ -223,6 +229,9 @@ class _HomeScreenState extends State<HomeScreen> {
       await _storage.saveHolidayLogs(_holidayLogs);
       await _storage.savePaymentHistory(_paymentHistory);
       await _storage.saveRecitalItems(_recitalItems);
+      if (_concertScores != null) {
+        await _storage.saveConcertScores(_concertScores!);
+      }
       await _storage.saveSyncVersion(_syncVersion);
       if (!silent) _snack(res.message);
     } else {
@@ -332,12 +341,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openConcertScoring() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ConcertScoringScreen(
+          settings: _settings,
+          initialConcertScores: _concertScores,
+          onSave: (scores, {bool pushCloud = true}) async {
+            if (mounted) {
+              setState(() => _concertScores = scores);
+            } else {
+              _concertScores = scores;
+            }
+            await _storage.saveConcertScores(scores);
+            if (pushCloud && _settings.hasGoogleSync) {
+              await _pushToGoogle(silent: true);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _editEventDialog() async {
     bool enabled = _settings.eventEnabled;
     final titleCtrl = TextEditingController(text: _settings.eventTitle);
     final locCtrl = TextEditingController(text: _settings.eventLocation);
     final detailsCtrl = TextEditingController(text: _settings.eventDetails);
     final sponsorCtrl = TextEditingController(text: _settings.eventSponsorNote);
+    bool sponsorNoteEnabled = _settings.eventSponsorNoteEnabled;
+    bool sponsorsEnabled = _settings.eventSponsorsEnabled;
     final galleryTitleCtrl = TextEditingController(text: _settings.eventGalleryTitle);
     final galleryUrlCtrl = TextEditingController(text: _settings.eventGalleryDriveUrl);
     String portalTheme = _settings.portalTheme;
@@ -484,12 +518,43 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: sponsorNoteEnabled,
+                  onChanged: (v) => setDState(() => sponsorNoteEnabled = v),
+                  title: const Text(
+                    '💝 Hiện hộp Lời kêu gọi / Lời cảm ơn trên Cổng PH',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 TextField(
                   controller: sponsorCtrl,
-                  maxLines: 2,
+                  maxLines: 3,
                   decoration: const InputDecoration(
-                    labelText: '💝 Lời kêu gọi phụ huynh ủng hộ',
+                    labelText: 'Lời kêu gọi ủng hộ / Lời cảm ơn sau chương trình',
+                    hintText: 'Để trống hoặc tắt công tắc trên để ẩn trên Cổng PH',
                     border: OutlineInputBorder(),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => setDState(() {
+                      sponsorNoteEnabled = true;
+                      sponsorCtrl.text =
+                          '💐 Hùng Music Academy xin chân thành cảm ơn Quý phụ huynh đã luôn đồng hành, ủng hộ và cổ vũ nhiệt tình cho các bé trong chương trình SPRING TIME – MINI CONCERT 2027! Chúc các em luôn giữ vững niềm đam mê âm nhạc.';
+                    }),
+                    icon: const Icon(Icons.favorite_outline, size: 14, color: Colors.pink),
+                    label: const Text(
+                      '💐 Chèn mẫu lời cảm ơn sau CT',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -526,6 +591,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   onChanged: (v) => setDState(() => portalTheme = v ?? 'none'),
                 ),
                 const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: sponsorsEnabled,
+                  onChanged: (v) => setDState(() => sponsorsEnabled = v),
+                  title: const Text(
+                    '🏆 Hiện Bảng Vàng ủng hộ trên Cổng PH',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -819,6 +894,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     eventGalleryTitle: galleryTitleCtrl.text.trim().isEmpty ? 'Kho Ảnh & Video Sự Kiện' : galleryTitleCtrl.text.trim(),
                     eventGalleryDriveUrl: galleryUrlCtrl.text.trim(),
                     eventSponsorNote: sponsorCtrl.text.trim(),
+                    eventSponsorNoteEnabled: sponsorNoteEnabled,
+                    eventSponsorsEnabled: sponsorsEnabled,
                     portalTheme: portalTheme,
                     eventSponsors: List<Map<String, dynamic>>.from(sponsors),
                   ),
@@ -2501,6 +2578,11 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Nhập Word / Excel / TXT',
             onPressed: _importFromFile,
             icon: const Icon(Icons.upload_file_outlined),
+          ),
+          IconButton(
+            tooltip: 'Chấm điểm Live Concert 2027 & Xuất ảnh MC',
+            onPressed: _openConcertScoring,
+            icon: const Icon(Icons.scoreboard_outlined, color: Color(0xFFB45309)),
           ),
           IconButton(
             tooltip: 'Chương trình Biểu diễn (Recital)',

@@ -587,6 +587,12 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
           : <Map<String, dynamic>>[];
       final totalVotes = (_votes?['totalVotes'] as num?)?.toInt() ?? 0;
       final totalVoters = (_votes?['totalVoters'] as num?)?.toInt() ?? 0;
+      final rMapPng = _votes?['_ratings'] is Map ? Map<String, dynamic>.from(_votes!['_ratings'] as Map) : null;
+      final rTopPng = (rMapPng?['topList'] is List)
+          ? (rMapPng!['topList'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          : <Map<String, dynamic>>[];
+      final Map<String, dynamic>? topRating = rTopPng.isNotEmpty ? rTopPng.first : null;
+      final double starExtraH = topRating != null ? 74 : 0;
 
       // Helper to layout text cleanly
       TextPainter makeTp(String text, TextStyle style, {double maxW = innerW - 60, TextAlign align = TextAlign.left}) {
@@ -612,7 +618,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
       }
       final double consCardH = 82 + consContentH + 16;
       const double tierCardH = 82 + 4 * 66 + 22;
-      final double favCardH = topVotes.isNotEmpty ? (90 + topVotes.length * 68 + 30) : 138;
+      final double favCardH = (topVotes.isNotEmpty ? (90 + topVotes.length * 68 + 30) : 138) + starExtraH;
       const double headerH = 215;
       const double footerH = 86;
       const double gap = 26;
@@ -793,7 +799,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
           maxW: innerW - 40,
           align: TextAlign.center,
         );
-        stp.paint(canvas, Offset(pad + (innerW - stp.width) / 2, y + favCardH - 28));
+        stp.paint(canvas, Offset(pad + (innerW - stp.width) / 2, vy + 4));
       } else {
         final emp = makeTp(
           'Chưa có dữ liệu bình chọn — mở tab "Bình chọn PH" tải kết quả trước khi xuất ảnh.',
@@ -802,6 +808,27 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
           align: TextAlign.center,
         );
         emp.paint(canvas, Offset(pad + (innerW - emp.width) / 2, y + 86));
+      }
+
+      if (topRating != null) {
+        final double pillY = y + favCardH - 70;
+        final pillRR = RRect.fromRectAndRadius(Rect.fromLTWH(pad + 22, pillY, innerW - 44, 54), const Radius.circular(14));
+        canvas.drawRRect(pillRR, Paint()..color = const Color(0xFFFEF3C7));
+        canvas.drawRRect(
+          pillRR,
+          Paint()
+            ..color = const Color(0xFFF59E0B)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+        final avgStr = ((topRating['avg'] as num?)?.toDouble() ?? 0).toStringAsFixed(2);
+        final starTp = makeTp(
+          '⭐ CẢM XÚC CAO NHẤT (CHẤM SAO): ${topRating['name'] ?? ''} (${topRating['bracket'] ?? ''})  —  ⭐ $avgStr/5 (${topRating['count'] ?? 0} lượt)',
+          const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+          maxW: innerW - 76,
+          align: TextAlign.center,
+        );
+        starTp.paint(canvas, Offset(pad + (innerW - starTp.width) / 2, pillY + (54 - starTp.height) / 2));
       }
 
       final ftp = makeTp(
@@ -1543,7 +1570,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
                     children: [
                       const Text('⭐ Điểm cảm xúc Phụ huynh (1–5 sao)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF78350F))),
                       const SizedBox(height: 4),
-                      Text('Tổng: $rTotal lượt chấm từ $rRaters gia đình • Quy đổi 10% tham khảo = (TB sao / 5) × 4đ.', style: const TextStyle(fontSize: 12, color: Color(0xFF92400E))),
+                      Text('Tổng: $rTotal lượt chấm từ $rRaters gia đình • Giữ nguyên 100% điểm BGK (sao cảm xúc chỉ hiển thị khen tặng/tham khảo & in trên ảnh PNG MC).', style: const TextStyle(fontSize: 12, color: Color(0xFF92400E))),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: _loadingVotes ? null : () async {
@@ -1577,7 +1604,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
               if (rTop.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('Chưa có lượt chấm sao nào (cần cập nhật Apps Script V7.0 & Cổng PH v6-19).', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  child: Text('Chưa có lượt chấm sao nào.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey)),
                 )
               else
                 ...rTop.asMap().entries.map((entry) {
@@ -1585,7 +1612,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
                   final rv = entry.value;
                   final avg = (rv['avg'] as num?)?.toDouble() ?? 0;
                   final cnt = (rv['count'] as num?)?.toInt() ?? 0;
-                  final bonus = (avg / 5.0 * 4.0).toStringAsFixed(2);
+                  final ratingLabel = avg >= 4.5 ? 'Rất hay' : (avg >= 3.5 ? 'Ấn tượng' : (avg >= 2.5 ? 'Hay' : 'Khá tốt'));
                   return Card(
                     child: ListTile(
                       leading: CircleAvatar(
@@ -1600,7 +1627,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text('⭐ ${avg.toStringAsFixed(2)}/5', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
-                          Text('+$bonusđ', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF047857))),
+                          Text(ratingLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF047857))),
                         ],
                       ),
                     ),

@@ -567,7 +567,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
       }).toList();
 
       final topVotes = (_votes?['topList'] is List)
-          ? (_votes!['topList'] as List).take(3).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          ? _sortVotesWithTieBreaker(_votes!['topList'] as List).take(3).toList()
           : <Map<String, dynamic>>[];
       final totalVotes = (_votes?['totalVotes'] as num?)?.toInt() ?? 0;
       final totalVoters = (_votes?['totalVoters'] as num?)?.toInt() ?? 0;
@@ -1225,9 +1225,70 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
     );
   }
 
+  List<Map<String, dynamic>> _sortVotesWithTieBreaker(List<dynamic> rawList) {
+    final contestants = (_cs['contestants'] as List?) ?? [];
+    final byId = <String, Map<String, num>>{};
+    final byName = <String, Map<String, num>>{};
+    for (final raw in contestants) {
+      if (raw is! Map) continue;
+      final t = _parseNum(raw['tech']);
+      final r = _parseNum(raw['rhythm']);
+      final e = _parseNum(raw['expr']);
+      final s = _parseNum(raw['stage']);
+      final hasAny = t != null || r != null || e != null || s != null;
+      final total = hasAny ? (t ?? 0) + (r ?? 0) + (e ?? 0) + (s ?? 0) : -1;
+      final meta = <String, num>{
+        'total': total,
+        'expr': e ?? -1,
+        'tech': t ?? -1,
+        'order': (raw['order'] as num?)?.toInt() ?? 999,
+      };
+      final id = (raw['id'] ?? '').toString();
+      if (id.isNotEmpty) byId[id] = meta;
+      final nk = (raw['name'] ?? '').toString().trim().toLowerCase();
+      if (nk.isNotEmpty) byName[nk] = meta;
+    }
+
+    final enriched = rawList.map((raw) {
+      final m = Map<String, dynamic>.from(raw as Map);
+      final id = (m['contestantId'] ?? m['id'] ?? '').toString();
+      final nk = (m['name'] ?? '').toString().trim().toLowerCase();
+      final meta = byId[id] ?? byName[nk] ?? const {'total': -1, 'expr': -1, 'tech': -1, 'order': 999};
+      m['_bgkTotal'] = meta['total']!.toDouble();
+      m['_bgkExpr'] = meta['expr']!.toDouble();
+      m['_bgkTech'] = meta['tech']!.toDouble();
+      m['_bgkOrder'] = meta['order']!.toInt();
+      return m;
+    }).toList();
+
+    enriched.sort((a, b) {
+      final cb = (b['count'] as num?)?.toInt() ?? 0;
+      final ca = (a['count'] as num?)?.toInt() ?? 0;
+      if (cb != ca) return cb.compareTo(ca);
+      final tb = (b['_bgkTotal'] as double);
+      final ta = (a['_bgkTotal'] as double);
+      if (tb != ta) return tb.compareTo(ta);
+      final eb = (b['_bgkExpr'] as double);
+      final ea = (a['_bgkExpr'] as double);
+      if (eb != ea) return eb.compareTo(ea);
+      final kb = (b['_bgkTech'] as double);
+      final ka = (a['_bgkTech'] as double);
+      if (kb != ka) return kb.compareTo(ka);
+      return (a['_bgkOrder'] as int).compareTo(b['_bgkOrder'] as int);
+    });
+
+    for (var i = 0; i < enriched.length; i++) {
+      final cnt = (enriched[i]['count'] as num?)?.toInt() ?? 0;
+      final prevTie = i > 0 && ((enriched[i - 1]['count'] as num?)?.toInt() ?? 0) == cnt;
+      final nextTie = i < enriched.length - 1 && ((enriched[i + 1]['count'] as num?)?.toInt() ?? 0) == cnt;
+      enriched[i]['_isVoteTie'] = prevTie || nextTie;
+    }
+    return enriched;
+  }
+
   Widget _buildVotesTab() {
     final top = (_votes?['topList'] is List)
-        ? (_votes!['topList'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+        ? _sortVotesWithTieBreaker(_votes!['topList'] as List)
         : <Map<String, dynamic>>[];
     final total = (_votes?['totalVotes'] as num?)?.toInt() ?? 0;
     final voters = (_votes?['totalVoters'] as num?)?.toInt() ?? 0;
@@ -1244,7 +1305,7 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
               children: [
                 const Text('❤️ Bình chọn "Tiết mục được yêu thích nhất"', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF881337))),
                 const SizedBox(height: 4),
-                Text('Tổng: $total phiếu từ $voters gia đình (tối đa 3 phiếu/GĐ • đã chặn tự bầu con mình).', style: const TextStyle(fontSize: 12, color: Color(0xFF9F1239))),
+                Text('Tổng: $total phiếu từ $voters gia đình (tối đa 3 phiếu/GĐ • chặn tự bầu con mình).\nKhi bằng phiếu: xét Tổng điểm BGK → Biểu cảm → Kỹ thuật.', style: const TextStyle(fontSize: 12, color: Color(0xFF9F1239))),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -1285,10 +1346,104 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
                 ),
                 title: Text('${tv['name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                 subtitle: Text('${tv['bracket'] ?? ''} • ${tv['piece'] ?? ''}', style: const TextStyle(fontSize: 11)),
-                trailing: Text('❤️ $cnt ($pct%)', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFBE123C))),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('❤️ $cnt ($pct%)', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFBE123C))),
+                    if (tv['_isVoteTie'] == true && ((tv['_bgkTotal'] as double?) ?? -1) >= 0)
+                      Text('⚖️ BGK: ${(tv['_bgkTotal'] as double).toStringAsFixed((tv['_bgkTotal'] as double) % 1 == 0 ? 0 : 1)}đ', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+                  ],
+                ),
               ),
             );
           }),
+        const SizedBox(height: 16),
+        Builder(builder: (context) {
+          final rMap = _votes?['_ratings'] is Map ? Map<String, dynamic>.from(_votes!['_ratings'] as Map) : null;
+          final rTop = (rMap?['topList'] is List)
+              ? (rMap!['topList'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+              : <Map<String, dynamic>>[];
+          final rTotal = (rMap?['totalRatings'] as num?)?.toInt() ?? 0;
+          final rRaters = (rMap?['totalRaters'] as num?)?.toInt() ?? 0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                color: const Color(0xFFFFFBEB),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('⭐ Điểm cảm xúc Phụ huynh (1–5 sao)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF78350F))),
+                      const SizedBox(height: 4),
+                      Text('Tổng: $rTotal lượt chấm từ $rRaters gia đình • Quy đổi 10% tham khảo = (TB sao / 5) × 4đ.', style: const TextStyle(fontSize: 12, color: Color(0xFF92400E))),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _loadingVotes ? null : () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Xóa sao thử nghiệm?'),
+                              content: const Text('Xóa toàn bộ lượt chấm 1–5 sao trên Google Sheets (sheet ChamSaoConcert)?'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+                                FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(ctx, true), child: const Text('Xóa hết')),
+                              ],
+                            ),
+                          );
+                          if (ok != true) return;
+                          setState(() => _loadingVotes = true);
+                          final cleared = await GoogleSyncService.resetConcertRatingsAdmin(widget.settings);
+                          if (!mounted) return;
+                          setState(() {
+                            _loadingVotes = false;
+                            if (_votes != null && cleared != null) _votes!['_ratings'] = cleared;
+                          });
+                        },
+                        icon: const Icon(Icons.delete_outline, size: 16, color: Colors.orange),
+                        label: const Text('Xóa sao thử', style: TextStyle(fontSize: 12, color: Color(0xFF92400E))),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (rTop.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Chưa có lượt chấm sao nào (cần cập nhật Apps Script V7.0 & Cổng PH v6-19).', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey)),
+                )
+              else
+                ...rTop.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final rv = entry.value;
+                  final avg = (rv['avg'] as num?)?.toDouble() ?? 0;
+                  final cnt = (rv['count'] as num?)?.toInt() ?? 0;
+                  final bonus = (avg / 5.0 * 4.0).toStringAsFixed(2);
+                  return Card(
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: const Color(0xFFFEF3C7),
+                        foregroundColor: const Color(0xFF92400E),
+                        child: Text('#${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                      ),
+                      title: Text('${rv['name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                      subtitle: Text('${rv['bracket'] ?? ''} • $cnt lượt chấm', style: const TextStyle(fontSize: 11)),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text('⭐ ${avg.toStringAsFixed(2)}/5', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                          Text('+$bonusđ', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF047857))),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          );
+        }),
       ],
     );
   }

@@ -380,7 +380,11 @@ class GoogleSyncService {
       if (res.statusCode == 200) {
         final decoded = json.decode(res.body) as Map<String, dynamic>;
         if (decoded['ok'] == true && decoded['votes'] is Map) {
-          return Map<String, dynamic>.from(decoded['votes'] as Map);
+          final v = Map<String, dynamic>.from(decoded['votes'] as Map);
+          if (decoded['ratings'] is Map) {
+            v['_ratings'] = Map<String, dynamic>.from(decoded['ratings'] as Map);
+          }
+          return v;
         }
       }
     } catch (_) {}
@@ -403,6 +407,28 @@ class GoogleSyncService {
         final decoded = json.decode(res.body) as Map<String, dynamic>;
         if (decoded['ok'] == true && decoded['votes'] is Map) {
           return Map<String, dynamic>.from(decoded['votes'] as Map);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> resetConcertRatingsAdmin(AppSettings settings) async {
+    if (!settings.hasGoogleSync) return null;
+    try {
+      final uri = Uri.parse(settings.googleSyncUrl.trim());
+      final res = await _postFollowRedirect(
+        uri,
+        json.encode({
+          'action': 'reset_concert_ratings',
+          'key': settings.googleSyncKey.trim(),
+        }),
+        timeout: const Duration(seconds: 15),
+      );
+      if (res.statusCode == 200) {
+        final decoded = json.decode(res.body) as Map<String, dynamic>;
+        if (decoded['ok'] == true && decoded['ratings'] is Map) {
+          return Map<String, dynamic>.from(decoded['ratings'] as Map);
         }
       }
     } catch (_) {}

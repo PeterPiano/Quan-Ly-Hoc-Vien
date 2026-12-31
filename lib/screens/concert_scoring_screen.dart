@@ -73,10 +73,12 @@ Map<String, dynamic> createDefaultConcertScores() {
     'title': 'SPRING TIME – MINI CONCERT 2027',
     'enabled': true,
     'publishAwards': false,
+    'ratingEnabled': true,
     'votingEnabled': true,
     'showVoteCounts': false,
     'votingDeadline': '',
     'judgeName': '',
+    'currentStageId': '',
     'updatedAt': DateTime.now().toIso8601String(),
     'contestants': kConcertSeed48.map((e) => Map<String, dynamic>.from(e)).toList(),
   };
@@ -172,10 +174,12 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
     copy['title'] = (copy['title'] as String?) ?? 'SPRING TIME – MINI CONCERT 2027';
     copy['enabled'] = copy['enabled'] != false;
     copy['publishAwards'] = copy['publishAwards'] == true;
+    copy['ratingEnabled'] = copy['ratingEnabled'] != false;
     copy['votingEnabled'] = copy['votingEnabled'] != false;
     copy['showVoteCounts'] = copy['showVoteCounts'] == true;
     copy['votingDeadline'] = (copy['votingDeadline'] as String?) ?? '';
     copy['judgeName'] = (copy['judgeName'] as String?) ?? '';
+    copy['currentStageId'] = (copy['currentStageId'] as String?) ?? '';
     copy['contestants'] = (copy['contestants'] as List)
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -389,8 +393,20 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
         c['stage'] = '';
         c['note'] = '';
       }
+      _cs['currentStageId'] = '';
+      _cs['publishAwards'] = false;
     });
     _scheduleSave(immediateCloud: true);
+    if (widget.settings.hasGoogleSync) {
+      final clearedV = await GoogleSyncService.resetConcertVotesAdmin(widget.settings);
+      final clearedR = await GoogleSyncService.resetConcertRatingsAdmin(widget.settings);
+      if (mounted) {
+        setState(() {
+          if (clearedV != null) _votes = clearedV;
+          if (_votes != null && clearedR != null) _votes!['_ratings'] = clearedR;
+        });
+      }
+    }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('🧹 Đã xóa trắng toàn bộ điểm của 48 thí sinh!')),
@@ -890,11 +906,121 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
     );
   }
 
+  List<Map<String, dynamic>> _stageOrderedList() {
+    final list = (_cs['contestants'] as List?) ?? [];
+    final ordered = <Map<String, dynamic>>[];
+    for (final b in kConcertBrackets) {
+      final group = list
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((c) => c['bracket'] == b)
+          .toList()
+        ..sort((a, b2) => ((a['order'] as num?)?.toInt() ?? 0).compareTo((b2['order'] as num?)?.toInt() ?? 0));
+      ordered.addAll(group);
+    }
+    return ordered;
+  }
+
+  void _setStageId(String id) {
+    setState(() => _cs['currentStageId'] = id);
+    _scheduleSave(immediateCloud: true);
+  }
+
+  void _stepStage(int delta) {
+    final ordered = _stageOrderedList();
+    if (ordered.isEmpty) return;
+    final curId = (_cs['currentStageId'] ?? '').toString();
+    final idx = ordered.indexWhere((x) => (x['id'] ?? '').toString() == curId);
+    int nextIdx;
+    if (idx == -1) {
+      nextIdx = delta >= 0 ? 0 : ordered.length - 1;
+    } else {
+      nextIdx = idx + delta;
+    }
+    if (nextIdx < 0) nextIdx = 0;
+    if (nextIdx >= ordered.length) {
+      _setStageId('');
+      return;
+    }
+    final target = ordered[nextIdx];
+    final bIdx = kConcertBrackets.indexOf((target['bracket'] ?? '').toString());
+    if (bIdx >= 0 && _tabController.index < 4) {
+      _tabController.animateTo(bIdx);
+    }
+    _setStageId((target['id'] ?? '').toString());
+  }
+
+  Widget _buildStageLiveCard() {
+    final ordered = _stageOrderedList();
+    final curId = (_cs['currentStageId'] ?? '').toString();
+    final idx = curId.isEmpty ? -1 : ordered.indexWhere((x) => (x['id'] ?? '').toString() == curId);
+    final cur = idx >= 0 ? ordered[idx] : null;
+    final next1 = (idx >= 0 && idx + 1 < ordered.length)
+        ? ordered[idx + 1]
+        : (idx == -1 && ordered.isNotEmpty ? ordered[0] : null);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1F2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFDA4AF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('🎬 Điều khiển Sân khấu Live (Báo lên Cổng PH)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF9F1239))),
+          const SizedBox(height: 3),
+          Text(
+            cur != null
+                ? '🔴 ĐANG DIỄN (#${idx + 1}/${ordered.length}): ${cur['name']} (${cur['bracket']})'
+                : 'Chưa bật thí sinh đang diễn — bấm ▶ Bắt đầu #1 hoặc nút 🎤 ở từng thí sinh.',
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF881337)),
+          ),
+          if (next1 != null)
+            Text(
+              '⏭️ Chuẩn bị: #${idx >= 0 ? idx + 2 : 1} ${next1['name']} (${next1['bracket']})',
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+            ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _stepStage(-1),
+                icon: const Icon(Icons.skip_previous, size: 15),
+                label: const Text('Lùi', style: TextStyle(fontSize: 11)),
+              ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                onPressed: () => _stepStage(1),
+                icon: const Icon(Icons.play_arrow, size: 16),
+                label: Text(cur != null ? 'Mời tiết mục kế tiếp' : 'Bắt đầu #1', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+              if (cur != null)
+                OutlinedButton.icon(
+                  onPressed: () => _setStageId(''),
+                  icon: const Icon(Icons.stop, size: 15, color: Colors.red),
+                  label: const Text('Tắt Live', style: TextStyle(fontSize: 11, color: Colors.red)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildControlPanel(int totalTs, int scoredTs, double highest) {
     return Container(
       color: const Color(0xFFEEF2FF),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: ExpansionTile(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildStageLiveCard(),
+          ExpansionTile(
         tilePadding: EdgeInsets.zero,
         initiallyExpanded: false,
         title: Text(
@@ -918,7 +1044,18 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
                 selected: _cs['publishAwards'] == true,
                 label: const Text('🥇 Công bố Giải', style: TextStyle(fontSize: 11)),
                 onSelected: (v) {
-                  setState(() => _cs['publishAwards'] = v);
+                  setState(() {
+                    _cs['publishAwards'] = v;
+                    if (v) _cs['currentStageId'] = '';
+                  });
+                  _scheduleSave(immediateCloud: true);
+                },
+              ),
+              FilterChip(
+                selected: _cs['ratingEnabled'] != false,
+                label: const Text('⭐ Chấm sao trực tiếp (1–5★)', style: TextStyle(fontSize: 11)),
+                onSelected: (v) {
+                  setState(() => _cs['ratingEnabled'] = v);
                   _scheduleSave(immediateCloud: true);
                 },
               ),
@@ -1001,6 +1138,8 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
               OutlinedButton.icon(onPressed: _fillSampleScores, icon: const Icon(Icons.casino, size: 15), label: const Text('Điểm mẫu', style: TextStyle(fontSize: 11))),
               OutlinedButton.icon(onPressed: _clearAllScores, icon: const Icon(Icons.cleaning_services, size: 15), label: const Text('Xóa trắng', style: TextStyle(fontSize: 11, color: Colors.red))),
               OutlinedButton.icon(onPressed: _resetSeed48, icon: const Icon(Icons.refresh, size: 15), label: const Text('Cập nhật 48 TS', style: TextStyle(fontSize: 11))),
+            ],
+          ),
             ],
           ),
         ],
@@ -1095,9 +1234,15 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
                 ? const Color(0xFFEA580C)
                 : const Color(0xFF059669);
 
+    final cid = (raw['id'] ?? '').toString();
+    final isOnStage = (_cs['currentStageId'] ?? '').toString() == cid && cid.isNotEmpty;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      color: isOnStage ? const Color(0xFFFFF1F2) : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: isOnStage ? const BorderSide(color: Color(0xFFE11D48), width: 1.8) : BorderSide.none,
+      ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -1116,7 +1261,27 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(raw['name'].toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                      Row(
+                        children: [
+                          InkWell(
+                            onTap: () => _setStageId(isOnStage ? '' : cid),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: BoxDecoration(
+                                color: isOnStage ? const Color(0xFFE11D48) : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                isOnStage ? '🔴 ĐANG DIỄN' : '🎤',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: isOnStage ? Colors.white : Colors.black87),
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Text(raw['name'].toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
+                        ],
+                      ),
                       Text('🎵 ${raw['piece'] ?? '—'}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     ],
                   ),
@@ -1231,10 +1396,10 @@ class _ConcertScoringScreenState extends State<ConcertScoringScreen>
     final byName = <String, Map<String, num>>{};
     for (final raw in contestants) {
       if (raw is! Map) continue;
-      final t = _parseNum(raw['tech']);
-      final r = _parseNum(raw['rhythm']);
-      final e = _parseNum(raw['expr']);
-      final s = _parseNum(raw['stage']);
+      final t = _parseScore(raw['tech']);
+      final r = _parseScore(raw['rhythm']);
+      final e = _parseScore(raw['expr']);
+      final s = _parseScore(raw['stage']);
       final hasAny = t != null || r != null || e != null || s != null;
       final total = hasAny ? (t ?? 0) + (r ?? 0) + (e ?? 0) + (s ?? 0) : -1;
       final meta = <String, num>{
